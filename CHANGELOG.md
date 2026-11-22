@@ -6,13 +6,17 @@ All modification for this custom_component will be added in this file.
 ### Added
 - Add Non-blocking startup: don't gate HA boot on the initial Neviweb devices polling.
 - Add energy statistic for TH1133CR and TH1134CR.
+- Add `cloud` option (`neviweb` or `schluter`, global or per account) to connect to the Schluter DITRA-HEAT cloud.
+- Add support for Schluter DITRA-HEAT-E-RS1 Wi-Fi floor thermostat (model 740).
 
 ### Fix
 - Fix hvac_action for Wi-Fi device slow to report heating demand.
 - Block device that do not respond on initial polling.
 - Prevent disabled device from blocking neviweb130 startup.
+- Use get method for config2ndDisplay in Wi-Fi floor thermostat update; the DITRA-HEAT-E-RS1 does not report it.
 
 ### Doc
+- Add `cloud` option and DITRA-HEAT-E-RS1 to readme.md and readme_fr.md.
 
 ## [v4.3.4] - 2026-11-13
 ### Added
