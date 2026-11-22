@@ -8,6 +8,8 @@ All modification for this custom_component will be added in this file.
 - Add energy statistic for TH1133CR and TH1134CR.
 - Add `cloud` option (`neviweb` or `schluter`, global or per account) to connect to the Schluter DITRA-HEAT cloud.
 - Add support for Schluter DITRA-HEAT-E-RS1 Wi-Fi floor thermostat (model 740).
+- Add DITRA-HEAT-E-RS1 attributes floorSetpointPwm, floorSetpointPwmMin, floorSetpointPwmMax, floorSensorOffset,
+  floorSetpointPwmTimeout, language and drStatus onOff (model 740 only).
 
 ### Fix
 - Fix hvac_action for Wi-Fi device slow to report heating demand.
@@ -17,6 +19,7 @@ All modification for this custom_component will be added in this file.
 
 ### Doc
 - Add `cloud` option and DITRA-HEAT-E-RS1 to readme.md and readme_fr.md.
+- Add DITRA-HEAT-E-RS1 attributes to readme.md and readme_fr.md.
 
 ## [v4.3.4] - 2026-11-13
 ### Added
