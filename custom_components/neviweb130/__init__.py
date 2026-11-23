@@ -120,6 +120,11 @@ from .const import (
     ATTR_PUMP_PROTEC,
     ATTR_PUMP_PROTEC_DURATION,
     ATTR_PUMP_PROTEC_PERIOD,
+    ATTR_PWM_FLOOR_SENSOR_OFFSET,
+    ATTR_PWM_FLOOR_SETPOINT,
+    ATTR_PWM_FLOOR_SETPOINT_MAX,
+    ATTR_PWM_FLOOR_SETPOINT_MIN,
+    ATTR_PWM_SETPOINT_TIMEOUT,
     ATTR_REFUEL,
     ATTR_REVERSING_VALVE_POLARITY,
     ATTR_ROOM_SETPOINT,
@@ -1648,6 +1653,36 @@ class Neviweb130Client:
             temp = None
         data = {ATTR_FLOOR_AIR_LIMIT: {"status": status, "value": temp}}
         _LOGGER.debug("floorairlimit.data = %s", data)
+        self.set_device_attributes(device_id, data)
+
+    def set_floor_setpoint_pwm(self, device_id: str, percent: int):
+        """Set floor output in % used in regulator mode for DITRA-HEAT-E-RS1."""
+        data = {ATTR_PWM_FLOOR_SETPOINT: percent}
+        _LOGGER.debug("floor_setpoint_pwm.data = %s", data)
+        self.set_device_attributes(device_id, data)
+
+    def set_floor_setpoint_pwm_max(self, device_id: str, percent: int):
+        """Set maximum regulator floor output in % for DITRA-HEAT-E-RS1."""
+        data = {ATTR_PWM_FLOOR_SETPOINT_MAX: percent}
+        _LOGGER.debug("floor_setpoint_pwm_max.data = %s", data)
+        self.set_device_attributes(device_id, data)
+
+    def set_floor_setpoint_pwm_min(self, device_id: str, percent: int):
+        """Set minimum regulator floor output in % for DITRA-HEAT-E-RS1."""
+        data = {ATTR_PWM_FLOOR_SETPOINT_MIN: percent}
+        _LOGGER.debug("floor_setpoint_pwm_min.data = %s", data)
+        self.set_device_attributes(device_id, data)
+
+    def set_floor_sensor_offset(self, device_id: str, offset: float):
+        """Set floor sensor offset in °C for DITRA-HEAT-E-RS1."""
+        data = {ATTR_PWM_FLOOR_SENSOR_OFFSET: offset}
+        _LOGGER.debug("floor_sensor_offset.data = %s", data)
+        self.set_device_attributes(device_id, data)
+
+    def set_floor_setpoint_timeout(self, device_id: str, minutes: int):
+        """Set regulator mode timer in minutes (0 = off) for DITRA-HEAT-E-RS1."""
+        data = {ATTR_PWM_SETPOINT_TIMEOUT: minutes}
+        _LOGGER.debug("floor_setpoint_timeout.data = %s", data)
         self.set_device_attributes(device_id, data)
 
     def set_early_start(self, device_id: str, start):

@@ -284,12 +284,17 @@ et non sur neviweb.com. Pour les utiliser, indiquez le nom d'utilisateur et le m
 Le DITRA-HEAT-E-RS1 a les mêmes attributs que les autres thermostats de sol Wi-Fi, plus :
 - **floor_setpoint_pwm** : puissance de chauffe du plancher en %, utilisée seulement quand sensor_mode est regulator (floorSetpointPwm, 0-80 % par pas de 5 %). En mode floor ou ambient, ce n'est pas la consigne active.
 - **floor_setpoint_pwm_min**, **floor_setpoint_pwm_max** : limites de floor_setpoint_pwm, en % (floorSetpointPwmMin, floorSetpointPwmMax).
-- **floor_sensor_offset** : décalage de la sonde de plancher (floorSensorOffset).
-- **floor_setpoint_pwm_timeout** : délai de la consigne PWM (floorSetpointPwmTimeout).
+- **floor_sensor_offset** : décalage de la sonde de plancher en °C, de -10 à 10 °C par pas de 0,5 °C (floorSensorOffset).
+- **floor_setpoint_pwm_timeout** : durée du mode régulateur, en minutes : 0 = désactivé, ou de 60 à 1380 par pas de
+  60 minutes (floorSetpointPwmTimeout).
 - **language** : langue de l'affichage (language).
-- **eco_onOff** : valeur onOff de drStatus, voir [Éco-Sinopé](#capter-le-signal-eco-sinope-de-neviweb-pour-les-periodes-de-pointe).
 
 Le RS1 retourne drStatus mais pas drSetpoint, donc eco_setpoint_status et eco_setpoint_delta restent à leur valeur par défaut.
+
+Le RS1 a aussi un mode de protection contre le gel (« Frost safe » dans l'application Schluter, setpointMode
+frostProtection). Dans Home Assistant, c'est le préréglage **frost_protection**. Choisir ensuite home, away ou none
+remet le thermostat dans le mode auto, manuel ou arrêt où il était avant. Si Home Assistant redémarre pendant la
+protection contre le gel, ce mode n'est plus connu et le thermostat revient en mode auto.
 
 ## Configuration multi-comptes
 (nouveau dans la version 3.1.0)
@@ -545,6 +550,16 @@ ou pour changer certains paramètres des appareils. Ces services personnalisés 
 - neviweb130.set_air_floor_mode, pour basculer entre le capteur de température du sol ou le capteur de température ambiante pour
   contrôler la température ambiante.
 - neviweb130.set_floor_air_limit, pour régler la température limite d'air maximale du thermostat de sol.
+- neviweb130.set_floor_setpoint, pour régler la puissance du plancher en % utilisée en mode régulateur, de 0 à 80 %
+  par pas de 5 %, pour le DITRA-HEAT-E-RS1.
+- neviweb130.set_floor_setpoint_max, pour régler la puissance maximale du plancher en mode régulateur, de 0 à 80 %
+  par pas de 5 %, pour le DITRA-HEAT-E-RS1.
+- neviweb130.set_floor_setpoint_min, pour régler la puissance minimale du plancher en mode régulateur, de 0 à 80 %
+  par pas de 5 %, pour le DITRA-HEAT-E-RS1.
+- neviweb130.set_floor_offset, pour régler le décalage de la sonde de plancher, de -10 à 10 °C par pas de 0,5 °C,
+  pour le DITRA-HEAT-E-RS1.
+- neviweb130.set_floor_timeout, pour régler la durée du mode régulateur, en minutes : 0 = désactivé, ou de 60 à 1380
+  par pas de 60 minutes, pour le DITRA-HEAT-E-RS1.
 - neviweb130.set_phase_control, pour définir le mode de contrôle de phase du gradateur DM2550ZB (inversé ou avant).
 - neviweb130.set_hvac_dr_options, pour définir ou réinitialiser l'option de période de pointe (DR) dans Neviweb pour les thermostats.
 - neviweb130.set_hvac_dr_setpoint, pour régler la réduction du point de consigne du thermostat pendant la période DR, 100 à -100 (°C*10). 0 sert  
@@ -632,6 +647,8 @@ période de pointe est à venir et comment il est géré :
     où le thermostat s'allumera automatiquement pour la protection contre le gel.
   - **eco_power_absolute** : réglé sur « off » en fonctionnement normal, utilisé pour limiter le niveau `pi_heating_demand` entre 1 et 
     100% en période de pointe.
+  - **eco_onOff** : réglé sur « off » en fonctionnement normal, retourné par les thermostats Wi-Fi. Utilisation en
+    période de pointe inconnue.
   - **eco_setpoint_status** : réglé sur « off » pendant le fonctionnement normal, allumez « on » si le point de consigne de l'appareil est modifié par 
     Eco-Sinopé.
   - **eco_setpoint_delta** : mis à 0 en fonctionnement normal, modifié à des valeurs comprises entre -10 et +10 en période de pointe. 

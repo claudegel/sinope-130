@@ -285,12 +285,17 @@ Schluter DITRA-HEAT app or on schluterditraheat.com) and add `cloud: schluter`. 
 The DITRA-HEAT-E-RS1 have the same attributes as the other Wi-Fi floor thermostats plus:
 - **floor_setpoint_pwm**: floor heating output in %, used only when sensor_mode is regulator (floorSetpointPwm, 0-80 % in 5 % steps). In floor or ambient mode it is not the active setpoint.
 - **floor_setpoint_pwm_min**, **floor_setpoint_pwm_max**: limits for floor_setpoint_pwm, in % (floorSetpointPwmMin, floorSetpointPwmMax).
-- **floor_sensor_offset**: floor sensor offset (floorSensorOffset).
-- **floor_setpoint_pwm_timeout**: PWM setpoint timeout (floorSetpointPwmTimeout).
+- **floor_sensor_offset**: floor sensor offset in °C, -10 to 10 °C in 0.5 °C steps (floorSensorOffset).
+- **floor_setpoint_pwm_timeout**: how long regulator mode runs, in minutes; 0 = off, or 60 to 1380 in 60 minute steps
+  (floorSetpointPwmTimeout).
 - **language**: display language (language).
-- **eco_onOff**: onOff value of drStatus, see [Eco Sinope](#catch-eco-sinope-signal-for-peak-period).
 
 The RS1 report drStatus but not drSetpoint, so eco_setpoint_status and eco_setpoint_delta stay at their default values.
+
+The RS1 also has a frost protection mode («Frost safe» in the Schluter app, setpointMode frostProtection). In Home
+Assistant it is the preset **frost_protection**. Selecting home, away or none afterwards puts the thermostat back in
+the auto, manual or off mode it was in before. If Home Assistant restarts while frost protection is on, that mode
+isn't known any more and the thermostat goes back to auto.
 
 ## Multi-Account Configuration
 (New in v3.1.0)
@@ -535,6 +540,15 @@ parameters. Those custom services can be accessed via development tool/services 
 - neviweb130.set_early_start, to set early heating on/off for Wi-Fi thermostats.
 - neviweb130.set_air_floor_mode, to switch between floor or ambient temperature sensor to control room temperature.
 - neviweb130.set_floor_air_limit, to set floor thermostat max air limit temperature.
+- neviweb130.set_floor_setpoint, to set the floor output in % used in regulator mode, 0 to 80 % in 5 % steps, for
+  DITRA-HEAT-E-RS1.
+- neviweb130.set_floor_setpoint_max, to set the maximum regulator floor output, 0 to 80 % in 5 % steps, for
+  DITRA-HEAT-E-RS1.
+- neviweb130.set_floor_setpoint_min, to set the minimum regulator floor output, 0 to 80 % in 5 % steps, for
+  DITRA-HEAT-E-RS1.
+- neviweb130.set_floor_offset, to set the floor sensor offset, -10 to 10 °C in 0.5 °C steps, for DITRA-HEAT-E-RS1.
+- neviweb130.set_floor_timeout, to set how long regulator mode runs, in minutes: 0 = off, or 60 to 1380 in 60 minute
+  steps, for DITRA-HEAT-E-RS1.
 - neviweb130.set_phase_control, to set phase control mode for DM2550ZB dimmer (reverse or forward).
 - neviweb130.set_hvac_dr_options, to set or reset DR period option in Neviweb for thermostats.
 - neviweb130.set_hvac_dr_setpoint, to adjust thermostat setpoint reduction during DR period, 100 to -100 (°C*10). 0 will 
@@ -618,6 +632,8 @@ coming and how it is managed:
     where the thermostat will turn on automatically for frost protection.
   - **eco_power_absolute**: set to «off» during normal operation, used to limit the pi_heating_demand level between 1 to 
     100% during peak period.
+  - **eco_onOff**: set to «off» during normal operation, reported by Wi-Fi thermostats. Usage during peak period
+    unknown.
   - **eco_setpoint_status**: set to «off» during normal operation, turn «on» if device setpoint is changed by 
     Eco-Sinopé.
   - **eco_setpoint_delta**: set to 0 during normal operation, changed to values between -10 and +10 during peak period. 

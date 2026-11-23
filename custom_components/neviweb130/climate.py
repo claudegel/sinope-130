@@ -220,8 +220,10 @@ from .const import (
     ATTR_WIFI_KEYPAD,
     ATTR_WIFI_WATTAGE,
     DOMAIN,
+    MODE_AUTO,
     MODE_AUTO_BYPASS,
     MODE_EM_HEAT,
+    MODE_FROST_PROTEC,
     MODE_MANUAL,
     SERVICE_SET_ACCESSORY_TYPE,
     SERVICE_SET_ACTIVATION,
@@ -248,6 +250,11 @@ from .const import (
     SERVICE_SET_FLOOR_AIR_LIMIT,
     SERVICE_SET_FLOOR_LIMIT_HIGH,
     SERVICE_SET_FLOOR_LIMIT_LOW,
+    SERVICE_SET_FLOOR_OFFSET,
+    SERVICE_SET_FLOOR_SETPOINT,
+    SERVICE_SET_FLOOR_SETPOINT_MAX,
+    SERVICE_SET_FLOOR_SETPOINT_MIN,
+    SERVICE_SET_FLOOR_TIMEOUT,
     SERVICE_SET_HC_SECOND_DISPLAY,
     SERVICE_SET_HEAT_DISSIPATION_TIME,
     SERVICE_SET_HEAT_INSTALLATION_TYPE,
@@ -311,6 +318,11 @@ from .schema import (
     SET_FLOOR_AIR_LIMIT_SCHEMA,
     SET_FLOOR_LIMIT_HIGH_SCHEMA,
     SET_FLOOR_LIMIT_LOW_SCHEMA,
+    SET_FLOOR_OFFSET_SCHEMA,
+    SET_FLOOR_SETPOINT_MAX_SCHEMA,
+    SET_FLOOR_SETPOINT_MIN_SCHEMA,
+    SET_FLOOR_SETPOINT_SCHEMA,
+    SET_FLOOR_TIMEOUT_SCHEMA,
     SET_HC_SECOND_DISPLAY_SCHEMA,
     SET_HEAT_DISSIPATION_TIME_SCHEMA,
     SET_HEAT_INSTALLATION_TYPE_SCHEMA,
@@ -384,6 +396,8 @@ SNOOZE_TIME = 1200
 SCAN_INTERVAL = scan_interval
 PRESET_MANUAL = "manual"
 PRESET_SCHEDULE = "schedule"
+# Schluter DITRA-HEAT-E-RS1 frost protection (setpointMode frostProtection)
+PRESET_FROST_PROTECTION = "frost_protection"
 
 UPDATE_ATTRIBUTES = [
     ATTR_DRSETPOINT,
@@ -497,6 +511,13 @@ SUPPORTED_HVAC_COOL_MODES: list[HVACMode] = [
 PRESET_WIFI_MODES = [
     PRESET_HOME,
     PRESET_AWAY,
+    PRESET_NONE,
+]
+
+PRESET_RS1_MODES = [
+    PRESET_HOME,
+    PRESET_AWAY,
+    PRESET_FROST_PROTECTION,
     PRESET_NONE,
 ]
 
@@ -1050,6 +1071,50 @@ async def async_setup_platform(
             "temp": service.data[ATTR_FLOOR_AIR_LIMIT],
         }
         thermostat.set_floor_air_limit(value)
+        thermostat.schedule_update_ha_state(True)
+
+    def get_rs1_thermostat(service: ServiceCall) -> Neviweb130WifiFloorThermostat:
+        """Return the target thermostat if it is a Schluter DITRA-HEAT-E-RS1 (model 740)."""
+        thermostat = get_thermostat(service)
+        if not isinstance(thermostat, Neviweb130WifiFloorThermostat) or thermostat.device_model != 740:
+            raise ServiceValidationError(
+                translated_or_default(
+                    hass,
+                    "cannot_use_entity",
+                    f"Entity {thermostat.entity_id} cannot be used with this service (action).",
+                    entity=thermostat.entity_id,
+                )
+            )
+        return thermostat
+
+    def set_floor_setpoint_service(service: ServiceCall) -> None:
+        """Set regulator mode floor output in % for DITRA-HEAT-E-RS1."""
+        thermostat = get_rs1_thermostat(service)
+        thermostat.set_floor_setpoint_pwm(service.data[ATTR_PWM_FLOOR_SETPOINT])
+        thermostat.schedule_update_ha_state(True)
+
+    def set_floor_setpoint_max_service(service: ServiceCall) -> None:
+        """Set maximum regulator floor output in % for DITRA-HEAT-E-RS1."""
+        thermostat = get_rs1_thermostat(service)
+        thermostat.set_floor_setpoint_pwm_max(service.data[ATTR_PWM_FLOOR_SETPOINT_MAX])
+        thermostat.schedule_update_ha_state(True)
+
+    def set_floor_setpoint_min_service(service: ServiceCall) -> None:
+        """Set minimum regulator floor output in % for DITRA-HEAT-E-RS1."""
+        thermostat = get_rs1_thermostat(service)
+        thermostat.set_floor_setpoint_pwm_min(service.data[ATTR_PWM_FLOOR_SETPOINT_MIN])
+        thermostat.schedule_update_ha_state(True)
+
+    def set_floor_offset_service(service: ServiceCall) -> None:
+        """Set floor sensor offset in °C for DITRA-HEAT-E-RS1."""
+        thermostat = get_rs1_thermostat(service)
+        thermostat.set_floor_sensor_offset(service.data[ATTR_PWM_FLOOR_SENSOR_OFFSET])
+        thermostat.schedule_update_ha_state(True)
+
+    def set_floor_timeout_service(service: ServiceCall) -> None:
+        """Set regulator mode timer in minutes for DITRA-HEAT-E-RS1."""
+        thermostat = get_rs1_thermostat(service)
+        thermostat.set_floor_setpoint_timeout(service.data[ATTR_PWM_SETPOINT_TIMEOUT])
         thermostat.schedule_update_ha_state(True)
 
     def set_early_start_service(service: ServiceCall) -> None:
@@ -1715,6 +1780,41 @@ async def async_setup_platform(
         SERVICE_SET_FLOOR_AIR_LIMIT,
         set_floor_air_limit_service,
         schema=SET_FLOOR_AIR_LIMIT_SCHEMA,
+    )
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_FLOOR_SETPOINT,
+        set_floor_setpoint_service,
+        schema=SET_FLOOR_SETPOINT_SCHEMA,
+    )
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_FLOOR_SETPOINT_MAX,
+        set_floor_setpoint_max_service,
+        schema=SET_FLOOR_SETPOINT_MAX_SCHEMA,
+    )
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_FLOOR_SETPOINT_MIN,
+        set_floor_setpoint_min_service,
+        schema=SET_FLOOR_SETPOINT_MIN_SCHEMA,
+    )
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_FLOOR_OFFSET,
+        set_floor_offset_service,
+        schema=SET_FLOOR_OFFSET_SCHEMA,
+    )
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_FLOOR_TIMEOUT,
+        set_floor_timeout_service,
+        schema=SET_FLOOR_TIMEOUT_SCHEMA,
     )
 
     hass.services.async_register(
@@ -2389,6 +2489,10 @@ class Neviweb130Thermostat(ClimateEntity):
     @property
     def id(self) -> str:
         return self._id
+
+    @property
+    def device_model(self) -> int | None:
+        return self._device_model
 
     @property
     @override
@@ -5574,11 +5678,12 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
         self._heat_source_type = None
         self._load1 = 0
         self._load2 = 0
-        self._pwm_floor_sensor_offset = None
+        self._pwm_floor_sensor_offset = 0
         self._pwm_floor_setpoint = None
         self._pwm_floor_setpoint_max = None
         self._pwm_floor_setpoint_min = None
-        self._pwm_setpoint_timeout = None
+        self._pwm_setpoint_timeout = 0
+        self._setpoint_mode_before_frost = MODE_AUTO
         self._room_temp_error = None
         self._target_temp_away = None
 
@@ -5690,18 +5795,22 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
                             if device_data[ATTR_DRSETPOINT]["value"] is not None
                             else 0
                         )
-                    if ATTR_DRSTATUS in device_data:
-                        self._drstatus_active = device_data[ATTR_DRSTATUS]["drActive"]
-                        self._drstatus_optout = device_data[ATTR_DRSTATUS]["optOut"]
-                        self._drstatus_setpoint = device_data[ATTR_DRSTATUS]["setpoint"]
-                        self._drstatus_abs = device_data[ATTR_DRSTATUS]["powerAbsolute"]
-                        self._drstatus_rel = device_data[ATTR_DRSTATUS]["powerRelative"]
+                    dr_status = device_data.get(ATTR_DRSTATUS, {})
+                    self._drstatus_active = dr_status.get("drActive", self._drstatus_active)
+                    self._drstatus_optout = dr_status.get("optOut", self._drstatus_optout)
+                    self._drstatus_setpoint = dr_status.get("setpoint", self._drstatus_setpoint)
+                    self._drstatus_abs = dr_status.get("powerAbsolute", self._drstatus_abs)
+                    self._drstatus_rel = dr_status.get("powerRelative", self._drstatus_rel)
+                    self._drstatus_onoff = dr_status.get("onOff", self._drstatus_onoff)
                     percent = device_data.get(ATTR_OUTPUT_PERCENT_DISPLAY, {}).get("percent")
                     if not self.ignore_heat_level(self._last_setpoint_change, percent):
                         # Accept heat_level received (delay passed)
                         self._heat_level = percent
                     self._heat_source_type = device_data[ATTR_OUTPUT_PERCENT_DISPLAY]["sourceType"]
                     self._operation_mode = device_data[ATTR_SETPOINT_MODE]
+                    if self._operation_mode in [MODE_AUTO, MODE_MANUAL, HVACMode.OFF]:
+                        # Mode restored when the RS1 frost protection preset is turned off
+                        self._setpoint_mode_before_frost = self._operation_mode
                     self._occupancy = device_data[ATTR_OCCUPANCY]
                     self._keypad = device_data[ATTR_WIFI_KEYPAD]
                     self._rssi = device_data[ATTR_WIFI]
@@ -5741,8 +5850,6 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
                             ATTR_PWM_SETPOINT_TIMEOUT, self._pwm_setpoint_timeout
                         )
                         self._language = device_data.get(ATTR_LANGUAGE, self._language)
-                        dr_status = device_data.get(ATTR_DRSTATUS, {})
-                        self._drstatus_onoff = dr_status.get("onOff", self._drstatus_onoff)
                 elif device_data["errorCode"] == "ReadTimeout":
                     _LOGGER.warning(
                         "A timeout occur during data update. Device %s do not respond. Check your network... (%s)",
@@ -5857,6 +5964,7 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
                 "eco_setpoint": self._drstatus_setpoint,
                 "eco_power_relative": self._drstatus_rel,
                 "eco_power_absolute": self._drstatus_abs,
+                "eco_onOff": self._drstatus_onoff,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
                 "total_kwh_count": self._total_kwh_count,
@@ -5887,7 +5995,6 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
                     "floor_sensor_offset": self._pwm_floor_sensor_offset,
                     "floor_setpoint_pwm_timeout": self._pwm_setpoint_timeout,
                     "language": self._language,
-                    "eco_onOff": self._drstatus_onoff,
                 }
             )
         if self._sku == "TH1315WF":
@@ -5904,6 +6011,72 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
                 }
             )
         return data
+
+    @property
+    @override
+    def preset_mode(self) -> str:
+        """Return current preset mode, frost protection first on the DITRA-HEAT-E-RS1."""
+        if self._device_model == 740 and self._operation_mode == MODE_FROST_PROTEC:
+            return PRESET_FROST_PROTECTION
+        return super().preset_mode
+
+    @property
+    @override
+    def preset_modes(self) -> list[str]:
+        """Return available preset modes, with frost protection for the DITRA-HEAT-E-RS1."""
+        if self._device_model == 740:
+            return PRESET_RS1_MODES
+        return super().preset_modes
+
+    @override
+    def set_preset_mode(self, preset_mode: str) -> None:
+        """Activate a preset. Frost protection is a setpointMode on the DITRA-HEAT-E-RS1."""
+        if self._device_model != 740:
+            super().set_preset_mode(preset_mode)
+            return
+        if preset_mode == self.preset_mode:
+            return
+        if preset_mode == PRESET_FROST_PROTECTION:
+            if self._operation_mode in [MODE_AUTO, MODE_MANUAL, HVACMode.HEAT, HVACMode.OFF]:
+                # Mode in use right now, in case it changed since the last update
+                self._setpoint_mode_before_frost = self._operation_mode
+            self._client.set_setpoint_mode(self._id, MODE_FROST_PROTEC, self._is_wifi, self._is_HC_like)
+            self._operation_mode = MODE_FROST_PROTEC
+            self._delayed_refresh(wifi=self._is_wifi)
+            return
+        if self._operation_mode == MODE_FROST_PROTEC:
+            # Leaving frost protection: go back to the mode in use before it
+            self._client.set_setpoint_mode(self._id, self._setpoint_mode_before_frost, self._is_wifi, self._is_HC_like)
+            self._operation_mode = self._setpoint_mode_before_frost
+            if preset_mode == PRESET_NONE:
+                self._delayed_refresh(wifi=self._is_wifi)
+                return
+        super().set_preset_mode(preset_mode)
+
+    def set_floor_setpoint_pwm(self, percent: int) -> None:
+        """Set regulator mode floor output in % (DITRA-HEAT-E-RS1)."""
+        self._client.set_floor_setpoint_pwm(self._id, percent)
+        self._pwm_floor_setpoint = percent
+
+    def set_floor_setpoint_pwm_max(self, percent: int) -> None:
+        """Set maximum regulator floor output in % (DITRA-HEAT-E-RS1)."""
+        self._client.set_floor_setpoint_pwm_max(self._id, percent)
+        self._pwm_floor_setpoint_max = percent
+
+    def set_floor_setpoint_pwm_min(self, percent: int) -> None:
+        """Set minimum regulator floor output in % (DITRA-HEAT-E-RS1)."""
+        self._client.set_floor_setpoint_pwm_min(self._id, percent)
+        self._pwm_floor_setpoint_min = percent
+
+    def set_floor_sensor_offset(self, offset: float) -> None:
+        """Set floor sensor offset in °C (DITRA-HEAT-E-RS1)."""
+        self._client.set_floor_sensor_offset(self._id, offset)
+        self._pwm_floor_sensor_offset = offset
+
+    def set_floor_setpoint_timeout(self, minutes: int) -> None:
+        """Set regulator mode timer in minutes, 0 = off (DITRA-HEAT-E-RS1)."""
+        self._client.set_floor_setpoint_timeout(self._id, minutes)
+        self._pwm_setpoint_timeout = minutes
 
 
 class Neviweb130HcThermostat(Neviweb130Thermostat):

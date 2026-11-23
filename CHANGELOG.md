@@ -7,9 +7,13 @@ All modification for this custom_component will be added in this file.
 - Add `cloud` option (`neviweb` or `schluter`, global or per account) to connect to the Schluter DITRA-HEAT cloud.
 - Add support for Schluter DITRA-HEAT-E-RS1 Wi-Fi floor thermostat (model 740).
 - Add DITRA-HEAT-E-RS1 attributes floorSetpointPwm, floorSetpointPwmMin, floorSetpointPwmMax, floorSensorOffset,
-  floorSetpointPwmTimeout, language and drStatus onOff (model 740 only).
+  floorSetpointPwmTimeout and language (model 740 only).
 - Add model 740 to HAVE_BEDROOM_BACKLIGHT; the DITRA-HEAT-E-RS1 supports backlightAutoDim bedroom.
 - Add Non-blocking startup: don't gate HA boot on the initial Neviweb devices polling.
+- Add services set_floor_setpoint, set_floor_setpoint_max, set_floor_setpoint_min, set_floor_offset and
+  set_floor_timeout for the DITRA-HEAT-E-RS1.
+- Add frost_protection preset for the DITRA-HEAT-E-RS1 (setpointMode frostProtection).
+- Add eco_onOff (drStatus onOff) to all Wi-Fi floor thermostats.
 
 ### Fix
 - Use get method for config2ndDisplay in Wi-Fi floor thermostat update; the DITRA-HEAT-E-RS1 does not report it.
@@ -17,6 +21,8 @@ All modification for this custom_component will be added in this file.
 ### Doc
 - Add `cloud` option and DITRA-HEAT-E-RS1 to readme.md and readme_fr.md.
 - Add DITRA-HEAT-E-RS1 attributes to readme.md and readme_fr.md.
+- Add DITRA-HEAT-E-RS1 services and frost_protection preset to readme.md and readme_fr.md.
+- Add eco_onOff to the Eco Sinope thermostat attributes in readme.md and readme_fr.md.
 
 ### Fix
 - Fix hvac_action for Wi-Fi device slow to report heating demand.

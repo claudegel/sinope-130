@@ -75,6 +75,11 @@ from .const import (
     ATTR_PHASE_CONTROL,
     ATTR_POLARITY,
     ATTR_POWER_SUPPLY,
+    ATTR_PWM_FLOOR_SENSOR_OFFSET,
+    ATTR_PWM_FLOOR_SETPOINT,
+    ATTR_PWM_FLOOR_SETPOINT_MAX,
+    ATTR_PWM_FLOOR_SETPOINT_MIN,
+    ATTR_PWM_SETPOINT_TIMEOUT,
     ATTR_RED,
     ATTR_REFUEL,
     ATTR_ROOM_SETPOINT_AWAY,
@@ -399,6 +404,57 @@ SET_FLOOR_AIR_LIMIT_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_ENTITY_ID): cv.entity_id,
         vol.Required(ATTR_FLOOR_AIR_LIMIT): vol.All(vol.Coerce(float), vol.Range(min=0, max=36)),
+    }
+)
+
+
+def multiple_of(step):
+    """Validate that a number is a whole multiple of step."""
+
+    def validate(value):
+        if abs(value / step - round(value / step)) > 1e-9:
+            raise vol.Invalid(f"must be a multiple of {step}")
+        return value
+
+    return validate
+
+
+PWM_PERCENT = vol.All(vol.Coerce(int), vol.Range(min=0, max=80), multiple_of(5))
+
+SET_FLOOR_SETPOINT_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_ENTITY_ID): cv.entity_id,
+        vol.Required(ATTR_PWM_FLOOR_SETPOINT): PWM_PERCENT,
+    }
+)
+
+SET_FLOOR_SETPOINT_MAX_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_ENTITY_ID): cv.entity_id,
+        vol.Required(ATTR_PWM_FLOOR_SETPOINT_MAX): PWM_PERCENT,
+    }
+)
+
+SET_FLOOR_SETPOINT_MIN_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_ENTITY_ID): cv.entity_id,
+        vol.Required(ATTR_PWM_FLOOR_SETPOINT_MIN): PWM_PERCENT,
+    }
+)
+
+SET_FLOOR_OFFSET_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_ENTITY_ID): cv.entity_id,
+        vol.Required(ATTR_PWM_FLOOR_SENSOR_OFFSET): vol.All(
+            vol.Coerce(float), vol.Range(min=-10, max=10), multiple_of(0.5)
+        ),
+    }
+)
+
+SET_FLOOR_TIMEOUT_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_ENTITY_ID): cv.entity_id,
+        vol.Required(ATTR_PWM_SETPOINT_TIMEOUT): vol.All(vol.Coerce(int), vol.Range(min=0, max=1380), multiple_of(60)),
     }
 )
 
