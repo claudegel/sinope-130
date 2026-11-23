@@ -222,6 +222,56 @@ set_floor_air_limit:
       description: Maximum air temperature limit to set.
       example: 25
 
+set_floor_setpoint:
+  description: Set the floor heating output in % used in regulator mode, for Schluter DITRA-HEAT-E-RS1 thermostats.
+  fields:
+    entity_id:
+      description: Name(s) of neviweb130 DITRA-HEAT-E-RS1 thermostats.
+      example: "climate.neviweb130_climate_bathroom"
+    floorSetpointPwm:
+      description: Floor output from 0 to 80 % in 5 % steps.
+      example: 20
+
+set_floor_setpoint_max:
+  description: Set the maximum floor output in % allowed in regulator mode, for Schluter DITRA-HEAT-E-RS1 thermostats.
+  fields:
+    entity_id:
+      description: Name(s) of neviweb130 DITRA-HEAT-E-RS1 thermostats.
+      example: "climate.neviweb130_climate_bathroom"
+    floorSetpointPwmMax:
+      description: Maximum floor output from 0 to 80 % in 5 % steps.
+      example: 80
+
+set_floor_setpoint_min:
+  description: Set the minimum floor output in % allowed in regulator mode, for Schluter DITRA-HEAT-E-RS1 thermostats.
+  fields:
+    entity_id:
+      description: Name(s) of neviweb130 DITRA-HEAT-E-RS1 thermostats.
+      example: "climate.neviweb130_climate_bathroom"
+    floorSetpointPwmMin:
+      description: Minimum floor output from 0 to 80 % in 5 % steps.
+      example: 0
+
+set_floor_offset:
+  description: Set the floor sensor temperature offset, for Schluter DITRA-HEAT-E-RS1 thermostats.
+  fields:
+    entity_id:
+      description: Name(s) of neviweb130 DITRA-HEAT-E-RS1 thermostats.
+      example: "climate.neviweb130_climate_bathroom"
+    floorSensorOffset:
+      description: Offset from -10 to 10 °C in 0.5 °C steps.
+      example: -0.5
+
+set_floor_timeout:
+  description: Set how long regulator mode runs before the thermostat goes back to its previous mode, for Schluter DITRA-HEAT-E-RS1 thermostats.
+  fields:
+    entity_id:
+      description: Name(s) of neviweb130 DITRA-HEAT-E-RS1 thermostats.
+      example: "climate.neviweb130_climate_bathroom"
+    floorSetpointPwmTimeout:
+      description: Time in minutes, 0 = off (no timer), or 60 to 1380 in 60 minute steps.
+      example: 120
+
 set_sensor_alert:
   description: Set water leak sensor alert service. For leak sensor connected to Sedna valve, all four alert can be set. For leak sensor not connected to Sedna valve only the battery alert is set.
   fields:
