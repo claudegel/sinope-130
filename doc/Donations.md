@@ -8,7 +8,7 @@ You can send interac transfer at :
 
 📧 **claude@phyto.qc.ca**
 
-(Pas de question secrete requise
+(Pas de question secrete requise / 
 No secret question needed)
 
 Merci pour votre support !
