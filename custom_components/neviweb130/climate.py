@@ -938,9 +938,11 @@ async def async_setup_platform(
                 translated_or_default(
                     hass,
                     "cannot_use_entity",
-                    f"Entity '{thermostat.entity_id}' cannot be used with this service (action): {"set_second_display"}.",
+                    (
+                        f"Entity '{thermostat.entity_id}' cannot be used "
+                        f"with this service (action): set_second_display."
+                    ),
                     entity=thermostat.entity_id,
-                    model="Wi-Fi (lite)",
                     service="set_second_display",
                 )
             )
@@ -1340,9 +1342,11 @@ async def async_setup_platform(
                 translated_or_default(
                     hass,
                     "cannot_use_entity",
-                    f"Entity '{thermostat.entity_id}' cannot be used with this service (action): {"set_hc_second_display"}.",
+                    (
+                        f"Entity '{thermostat.entity_id}' cannot be used "
+                        f"with this service (action): set_hc_second_display."
+                    ),
                     entity=thermostat.entity_id,
-                    model="Wi-Fi (lite)",
                     service="set_hc_second_display",
                 )
             )
