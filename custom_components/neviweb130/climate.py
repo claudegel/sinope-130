@@ -2105,6 +2105,7 @@ def neviweb_to_ha_display2(display: str) -> str:
         case "setpoint":
             return "Setpoint"
 
+    _LOGGER.debug("New option found for second display attribute: %s", display)
     return display
 
 
