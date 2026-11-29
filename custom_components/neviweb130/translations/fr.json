@@ -79,13 +79,14 @@
       "fan_mode_not_supported": "Le mode de ventilation {mode} n’est pas supporté pour le modèle {model}.",
       "invalid_lock_value": "La valeur de verrouillage {lock} n’est pas supportée pour le modèle {model}.",
       "no_off_value": "L'entité {entity} ne supporte pas la valeur off.",
+      "unsupported_value": "L'entité {entity} ne supporte pas la valeur d'attribut '{value}'.",
       "multiple_heating_level": "L'entité {entity} ne supporte pas des niveaux de chauffe multiples avec la configuration actuelle.",
       "multiple_cooling_level": "L'entité {entity} ne supporte pas des niveaux de climatisation multiples avec la configuration actuelle.",
       "integer_needed": "Valeur invalide pour {param}, un nombre entier est requis.",
       "float_needed": "Valeur invalide pour {param}, un nombre décimal est requis.",
       "missing_functionality": "L'entité {entity} n'a pas les fonctionalités pompe à chaleur et chauffage auxiliaire.",
       "invalid_value": "Valeur invalide pour {param}, doit être parmis les valeurs: {value}.",
-      "cannot_use_entity": "L'entité {entity} ne peut être utilisée pour ce service (action).",
+      "cannot_use_entity": "L'entité {entity} ne peut être utilisée pour ce service (action): {service}.",
       "scan_interval_error": "Format d’intervalle invalide. Utilisez des secondes ou HH:MM:SS.",
       "username_missing": "Le nom d’utilisateur ne peut pas être vide.",
       "password_missing": "Le mot de passe ne peut pas être vide.",
@@ -428,9 +429,9 @@
       "hc_second_display": {
         "name": "Affichage secondaire",
         "state": {
-          "exterior_temperature": "Température extérieure",
+          "exteriorTemperature": "Température extérieure",
           "setpoint": "Consigne",
-          "none": "Aucune"
+          "none": "Température ambiante"
         }
       },
       "keypad_lock": {
@@ -513,8 +514,8 @@
       "second_display": {
         "name": "Affichage secondaire",
         "state": {
-          "default": "Défaut",
-          "exterior_temperature": "Température extérieure",
+          "default": "Automatique",
+          "exteriorTemperature": "Température extérieure",
           "setpoint": "Consigne"
         }
       },
