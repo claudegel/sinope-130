@@ -79,13 +79,14 @@
       "fan_mode_not_supported": "Fan mode {mode} is not supported for model {model}.",
       "invalid_lock_value": "Lock value {lock} is not supported for model {model}.",
       "no_off_value": "Entity {entity} does not support value off.",
+      "unsupported_value": "Entity {entity} does not support attribute value '{value}'.",
       "multiple_heating_level": "Entity {entity} does not support multiple levels of heating with current configuration.",
       "multiple_cooling_level": "Entity {entity} does not support multiple levels of cooling with current configuration.",
       "integer_needed": "Invalid value for {param}, must be an integer.",
       "float_needed": "Invalid value for {param}, must be a float.",
       "missing_functionality": "Entity {entity} does not have both a heat pump and an auxiliary heater.",
       "invalid_value": "Invalid value for {param}, must be one of {value}.",
-      "cannot_use_entity": "Entity {entity} cannot be used with this service (action).",
+      "cannot_use_entity": "Entity {entity} cannot be used with this service (action): {service}.",
       "scan_interval_error": "Invalid scan interval format. Use seconds or HH:MM:SS.",
       "username_missing": "Username cannot be empty.",
       "password_missing": "Password cannot be empty.",
@@ -428,9 +429,9 @@
       "hc_second_display": {
         "name": "Second Display",
         "state": {
-          "exterior_temperature": "Exterior temperature",
+          "exteriorTemperature": "Exterior temperature",
           "setpoint": "Setpoint",
-          "none": "None"
+          "none": "Ambiant temperature"
         }
       },
       "keypad_lock": {
@@ -513,8 +514,8 @@
       "second_display": {
         "name": "Second Display",
         "state": {
-          "default": "Default",
-          "exterior_temperature": "Exterior temperature",
+          "default": "Automatic",
+          "exteriorTemperature": "Exterior temperature",
           "setpoint": "Setpoint"
         }
       },
