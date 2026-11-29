@@ -394,8 +394,9 @@ async def async_setup_platform(
                 translated_or_default(
                     hass,
                     "cannot_use_entity",
-                    f"Entity {sensor.entity_id} cannot be used with this service (action).",
+                    f"Entity {sensor.entity_id} cannot be used with this service (action): {"set_tank_type"}.",
                     entity=sensor.entity_id,
+                    service="set_tank_type",
                 )
             )
         value = {"id": sensor.id, "type": service.data[ATTR_TANK_TYPE]}
