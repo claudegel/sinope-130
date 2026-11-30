@@ -841,6 +841,14 @@ async def async_setup_entry(
     async def set_second_display_service(service: ServiceCall) -> None:
         """Set to outside or setpoint temperature display for Wi-Fi thermostats."""
         thermostat = await get_thermostat(service)
+        if isinstance(thermostat, Neviweb130HcThermostat):
+            msg = await translate_error(
+                hass,
+                "cannot_use_entity",
+                entity=thermostat.entity_id,
+                service="set_second_display",
+            )
+            raise ServiceValidationError(msg)
         value = {"id": thermostat.id, "display": service.data[ATTR_DISPLAY2]}
         await thermostat.async_set_second_display(value)
         thermostat.async_schedule_update_ha_state(True)
@@ -1166,6 +1174,14 @@ async def async_setup_entry(
     async def set_hc_second_display_service(service: ServiceCall) -> None:
         """Set second display for TH1134ZB-HC thermostat."""
         thermostat = await get_thermostat(service)
+        if not isinstance(thermostat, Neviweb130HcThermostat):
+            msg = await translate_error(
+                hass,
+                "cannot_use_entity",
+                entity=thermostat.entity_id,
+                service="set_hc_second_display",
+            )
+            raise ServiceValidationError(msg)
         value = {
             "id": thermostat.id,
             "display": service.data[ATTR_DISPLAY2],
@@ -1762,6 +1778,26 @@ def neviweb_to_ha_mode(mode: str) -> HVACMode:
     if hvac is None:
         raise ValueError(f"Unknown Neviweb HVAC mode: {mode}")
     return hvac
+
+
+def neviweb_to_ha_display2(display: str) -> str:
+    """Convert Neviweb display2 values to Ha values."""
+
+    if display is None:
+        return None
+
+    match display:
+        case "default":
+            return "Auto"
+        case "exteriorTemperature":
+            return "Outside temperature"
+        case "none":
+            return "Ambiant temperature"
+        case "setpoint":
+            return "Setpoint"
+
+    _LOGGER.debug("New option found for second display attribute: %s", display)
+    return display
 
 
 def temp_to_heat_level(gap: float) -> int:
@@ -2418,7 +2454,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
                 "pi_heating_demand": self._heat_level,
                 "icon_type": self.icon_type,
                 "temp_display_value": self._temp_display_value,
-                "second_display": self._display2,
+                "second_display": neviweb_to_ha_display2(self._display2),
                 "keypad": self._keypad,
                 "backlight": self._backlight,
                 "time_format": self._time_format,
@@ -2846,12 +2882,16 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
 
     async def async_set_second_display(self, value):
         """Set thermostat second display between outside and setpoint temperature."""
-        if value["display"] == "outsideTemperature":
-            display_name = "Outside"
-        else:
-            display_name = "Setpoint"
+        if value["display"] == "default" and self._device_model in ("1512", "740"):
+            msg =  await translate_error(
+                self.hass,
+                "unsupported_value",
+                entity=self.entity_id,
+                value="default",
+            )
+            raise ServiceValidationError(msg)
         await self._client.async_set_second_display(value["id"], value["display"])
-        self._display2 = display_name
+        self._display2 = value["display"]
 
     async def async_set_backlight(self, value):
         """Set thermostat backlight «auto» = off when idle / on when active or «on» = always on."""
@@ -3151,7 +3191,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._sound_conf = value["sound"]
 
     async def async_set_hc_second_display(self, value):
-        """Set second display value for TH1134ZB-HC."""
+        """Set second display value for TH1134ZB-HC, exteriorTemperature, setpoint or none."""
         await self._client.async_set_hc_display(value["id"], value["display"])
         self._display2 = value["display"]
 
@@ -3781,7 +3821,7 @@ class Neviweb130G2Thermostat(Neviweb130Thermostat):
                 "pi_heating_demand": self._heat_level,
                 "icon_type": self.icon_type,
                 "temp_display_value": self._temp_display_value,
-                "second_display": self._display2,
+                "second_display": neviweb_to_ha_display2(self._display2),
                 "keypad": self._keypad,
                 "backlight": self._backlight,
                 "time_format": self._time_format,
@@ -4040,7 +4080,7 @@ class Neviweb130FloorThermostat(Neviweb130Thermostat):
                 "icon_type": self.icon_type,
                 "cycle_length": self._cycle_length,
                 "temp_display_value": self._temp_display_value,
-                "second_display": self._display2,
+                "second_display": neviweb_to_ha_display2(self._display2),
                 "keypad": self._keypad,
                 "backlight": self._backlight,
                 "time_format": self._time_format,
@@ -4307,7 +4347,7 @@ class Neviweb130LowThermostat(Neviweb130Thermostat):
                 "pi_heating_demand": self._heat_level,
                 "icon_type": self.icon_type,
                 "temp_display_value": self._temp_display_value,
-                "second_display": self._display2,
+                "second_display": neviweb_to_ha_display2(self._display2),
                 "keypad": self._keypad,
                 "backlight": self._backlight,
                 "time_format": self._time_format,
@@ -4520,7 +4560,7 @@ class Neviweb130DoubleThermostat(Neviweb130Thermostat):
                 "pi_heating_demand": self._heat_level,
                 "icon_type": self.icon_type,
                 "temp_display_value": self._temp_display_value,
-                "second_display": self._display2,
+                "second_display": neviweb_to_ha_display2(self._display2),
                 "keypad": self._keypad,
                 "backlight": self._backlight,
                 "time_format": self._time_format,
@@ -4762,7 +4802,7 @@ class Neviweb130WifiThermostat(Neviweb130Thermostat):
                 "pi_heating_demand": self._heat_level,
                 "icon_type": self.icon_type,
                 "temp_display_value": self._temp_display_value,
-                "second_display": self._display2,
+                "second_display": neviweb_to_ha_display2(self._display2),
                 "keypad": self._keypad,
                 "backlight": self._backlight,
                 "time_format": self._time_format,
@@ -5533,7 +5573,7 @@ class Neviweb130LowWifiThermostat(Neviweb130Thermostat):
                 "early_start": self._early_start,
                 "setpoint_away": self._target_temp_away,
                 "load_watt_1": self._load1,
-                "second_display": self._display2,
+                "second_display": neviweb_to_ha_display2(self._display2),
                 "occupancy": self._occupancy,
                 "operation_mode": self._operation_mode,
                 "auxiliary_heat": self._em_heat,
@@ -5825,7 +5865,7 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
                 "heat_level": self._heat_level,
                 "pi_heating_demand": self._heat_level,
                 "icon_type": self.icon_type,
-                "second_display": self._display2,
+                "second_display": neviweb_to_ha_display2(self._display2),
                 "keypad": self._keypad,
                 "backlight": self._backlight,
                 "time_format": self._time_format,
@@ -6126,7 +6166,7 @@ class Neviweb130HcThermostat(Neviweb130Thermostat):
                 "pi_heating_demand": self._heat_level,
                 "icon_type": self.icon_type,
                 "temp_display_value": self._temp_display_value,
-                "second_display": self._display2,
+                "second_display": neviweb_to_ha_display2(self._display2),
                 "keypad": self._keypad,
                 "backlight": self._backlight,
                 "time_format": self._time_format,
