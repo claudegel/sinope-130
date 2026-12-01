@@ -4992,12 +4992,7 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            if (
-                self._sku != "TH1133WF"
-                and self._sku != "TH1133CR"
-                and self._sku != "TH1134WF"
-                and self._sku != "TH1134CR"
-            ):
+            if self._sku != "TH1133WF" and self._sku != "TH1134WF":
                 self.do_stat(start)
             try:
                 self.get_sensor_error_code()
