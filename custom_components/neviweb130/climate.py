@@ -5793,7 +5793,7 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
         self._heat_source_type = None
         self._load1 = 0
         self._load2 = 0
-        self._pwm_floor_sensor_offset = 0
+        self._pwm_floor_sensor_offset = 0.0
         self._pwm_floor_setpoint = None
         self._pwm_floor_setpoint_max = None
         self._pwm_floor_setpoint_min = None
