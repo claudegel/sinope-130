@@ -639,8 +639,8 @@ de l'attribut eco_status de «off» à «on».
 ## Statistiques pour l'energie
 Sept attributs sont ajoutés pour suivre la consommation d'énergie des appareils :
 - total_kwh_count : nombre total de consommation d'énergie à ce jour.
-- hourly_kwh_count : nombre total d'utilisation horaire pour la journée en cours.
-- daily_kwh_count : nombre total d'utilisation quotidiennement pour le mois en cours.
+- hourly_kwh_count : nombre total d'utilisation horaire pour la journée UTC en cours (remise à zéro à 00 h 00 UTC).
+- daily_kwh_count : nombre total d'utilisation quotidiennement pour le mois UTC en cours.
 - Monthly_kwh_count : nombre total d'utilisation mensuellement pour l'année en cours.
 - hourly_kwh : kWh utilisé pour la dernière heure.
 - daily_kwh : kWh utilisé le dernier jour.
@@ -690,8 +690,8 @@ HA pour forcer HA à recharger correctement les traductions.
 Sept attributs sont ajoutés pour suivre la consommation d'eau de la valve Sedna. Ils sont affichés en m³ (mètre cube), ce qui correspond aux 
 data que le module énergie recherche :
 - total_flow_count : nombre total de litres d'eau utilisés à ce jour.
-- hour_flow_count : nombre total de litres d'eau consommés par heure pour la journée en cours.
-- daily_flow_count : nombre total de litres d'eau consommés quotidiennement pour le mois en cours.
+- hour_flow_count : nombre total de litres d'eau consommés par heure pour la journée UTC en cours (remise à zéro à 00 h 00 UTC).
+- daily_flow_count : nombre total de litres d'eau consommés quotidiennement pour le mois UTC en cours.
 - Monthly_flow_count : nombre total de litres d'eau consommés mensuellement pour l'année en cours.
 - hour_flow : litres d'eau utilisés pour la dernière heure.
 - daily_flow : litres d'eau utilisés le dernier jour.
