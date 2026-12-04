@@ -3307,9 +3307,8 @@ class Neviweb130Thermostat(ClimateEntity):
     def do_stat(self, start):
         """Get device energy statistic."""
         if start - self._energy_stat_time > STAT_INTERVAL and self._energy_stat_time != 0:
-            today = dt_util.now().astimezone(dt_util.DEFAULT_TIME_ZONE).date()
+            today = dt_util.utcnow().date()
             current_month = today.month
-            current_day = today.day
             if not self._is_HC:
                 device_monthly_stats = self._client.get_device_monthly_stats(self._id, False)
                 _LOGGER.debug("%s device_monthly_stats = %s", self._name, device_monthly_stats)
@@ -3346,7 +3345,7 @@ class Neviweb130Thermostat(ClimateEntity):
                     k = 0
                     while k < n:
                         dt = dt_util.parse_datetime(device_daily_stats[k]["date"])
-                        if dt and dt.month == current_month:
+                        if dt and dt_util.as_utc(dt).month == current_month:
                             daily_kwh_count += safe_number(device_daily_stats[k]["period"]) / 1000
                         k += 1
                     self._daily_kwh_count = round(daily_kwh_count, 3)
@@ -3381,7 +3380,7 @@ class Neviweb130Thermostat(ClimateEntity):
                     k = 0
                     while k < n:
                         dt = dt_util.parse_datetime(device_hourly_stats[k]["date"])
-                        if dt and dt.day == current_day:
+                        if dt and dt_util.as_utc(dt).date() == today:
                             hourly_kwh_count += safe_number(device_hourly_stats[k]["period"]) / 1000
                         k += 1
                     self._hourly_kwh_count = round(hourly_kwh_count, 3)

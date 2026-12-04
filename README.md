@@ -635,8 +635,8 @@ attribute change from «off» to «on».
 ## Energy statistic
 Seven attributes are added to track energy usage for devices:
 - total_kwh_count: total count of energy usage to date.
-- hourly_kwh_count:  total count for hourly usage for current day.
-- daily_kwh_count: total count for daily usage for current month.
+- hourly_kwh_count:  total count for hourly usage for the current UTC day (resets at 00:00 UTC).
+- daily_kwh_count: total count for daily usage for the current UTC month.
 - monthly_kwh_count: total count for monthly usage for current year.
 - hourly_kwh: kwh used for last hour.
 - daily_kwh: kwh used for last day.
@@ -684,8 +684,8 @@ translations properly.
 Seven attributes are added to track water usage for Sedna valve. They are shown as m³ (cubic meeter) which is what 
 energy module is looking for:
 - total_flow_count: total count of water liters usage to date.
-- hourly_flow_count:  total count of hourly water liters usage for current day.
-- daily_flow_count: total count of daily water liters usage for current month.
+- hourly_flow_count:  total count of hourly water liters usage for the current UTC day (resets at 00:00 UTC).
+- daily_flow_count: total count of daily water liters usage for the current UTC month.
 - monthly_flow_count: total count of monthly water liters usage for current year.
 - hourly_flow: water liters used for last hour.
 - daily_flow: water liters used for last day.
