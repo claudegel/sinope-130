@@ -28,7 +28,7 @@
       "fan_mode_not_supported": "Le mode de ventilation {mode} n’est pas supporté pour le modèle {model}.",
       "Invalid_lock_value": "La valeur de verrouillage {lock} n’est pas supportée pour le modèle {model}.",
       "no_off_value": "L'entité {entity} ne supporte pas la valeur 'off'.",
-      "unsupported_value": "L'entité {entity} ne supporte pas la valeur d'attribut '{value}'.",
+      "unsupported_value": "L'entité {entity} ne supporte pas la valeur d'attribut: {value}.",
       "multiple_heating_level": "L'entité {entity} ne supporte pas des niveaux de chauffe multiples avec la configuration actuelle.",
       "multiple_cooling_level": "L'entité {entity} ne supporte pas des niveaux de climatisation multiples avec la configuration actuelle.",
       "integer_needed": "Valeur invalide pour {param}, un nombre entier est requis.",
