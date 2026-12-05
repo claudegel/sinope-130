@@ -2370,7 +2370,15 @@ class Neviweb130Thermostat(ClimateEntity):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -3842,7 +3850,15 @@ class Neviweb130G2Thermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -4074,7 +4090,15 @@ class Neviweb130FloorThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -4325,7 +4349,15 @@ class Neviweb130LowThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -4537,7 +4569,15 @@ class Neviweb130DoubleThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -4756,7 +4796,15 @@ class Neviweb130WifiThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -4992,8 +5040,15 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            if self._sku != "TH1133WF" and self._sku != "TH1134WF":
+            try:
                 self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -5220,7 +5275,15 @@ class Neviweb130ColorWifiThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -5475,7 +5538,15 @@ class Neviweb130LowWifiThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -6046,7 +6117,15 @@ class Neviweb130HcThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -7596,7 +7675,15 @@ class Neviweb130HeatCoolThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
