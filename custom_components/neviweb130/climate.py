@@ -933,6 +933,16 @@ async def async_setup_platform(
     def set_second_display_service(service: ServiceCall) -> None:
         """Set to outside or setpoint temperature display for Wi-Fi thermostats."""
         thermostat = get_thermostat(service)
+        if isinstance(thermostat, Neviweb130HcThermostat):
+            raise ServiceValidationError(
+                translated_or_default(
+                    hass,
+                    "cannot_use_entity",
+                    (f"Entity '{thermostat.entity_id}' cannot be used with this service (action): set_second_display."),
+                    entity=thermostat.entity_id,
+                    service="set_second_display",
+                )
+            )
         value = {
             "id": thermostat.id,
             "display": service.data[ATTR_DISPLAY2],
@@ -1324,6 +1334,19 @@ async def async_setup_platform(
     def set_hc_second_display_service(service: ServiceCall) -> None:
         """Set second display for TH1134ZB-HC thermostat."""
         thermostat = get_thermostat(service)
+        if not isinstance(thermostat, Neviweb130HcThermostat):
+            raise ServiceValidationError(
+                translated_or_default(
+                    hass,
+                    "cannot_use_entity",
+                    (
+                        f"Entity '{thermostat.entity_id}' cannot be used "
+                        f"with this service (action): set_hc_second_display."
+                    ),
+                    entity=thermostat.entity_id,
+                    service="set_hc_second_display",
+                )
+            )
         value = {
             "id": thermostat.id,
             "display": service.data[ATTR_DISPLAY2],
@@ -2067,6 +2090,26 @@ def neviweb_to_ha_mode(mode: str) -> HVACMode:
     return hvac
 
 
+def neviweb_to_ha_display2(display: str) -> str:
+    """Convert Neviweb display2 values to Ha values."""
+
+    if display is None:
+        return None
+
+    match display:
+        case "default":
+            return "Auto"
+        case "exteriorTemperature":
+            return "Outside temperature"
+        case "none":
+            return "Ambiant temperature"
+        case "setpoint":
+            return "Setpoint"
+
+    _LOGGER.debug("New option found for second display attribute: %s", display)
+    return display
+
+
 def extract_capability_full(cap):
     """Extract swing capability which are True for each HP device and add general capability."""
     if not cap:
@@ -2285,7 +2328,7 @@ class Neviweb130Thermostat(ClimateEntity):
                     self._temperature_format = device_data[ATTR_TEMP]
                     self._time_format = device_data[ATTR_TIME_FORMAT]
                     self._temp_display_value = device_data.get(ATTR_ROOM_TEMP_DISPLAY, self._temp_display_value)
-                    self._display2 = device_data[ATTR_DISPLAY2]
+                    self._display2 = neviweb_to_ha_display2(device_data[ATTR_DISPLAY2])
                     if ATTR_DRSETPOINT in device_data:
                         self._drsetpoint_status = device_data[ATTR_DRSETPOINT]["status"]
                         self._drsetpoint_value = (
@@ -2324,7 +2367,15 @@ class Neviweb130Thermostat(ClimateEntity):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -2856,13 +2907,20 @@ class Neviweb130Thermostat(ClimateEntity):
             self._heat_level = 0
 
     def set_second_display(self, value):
-        """Set thermostat second display between outside and setpoint temperature."""
-        if value["display"] == "outsideTemperature":
-            display_name = "Outside"
-        else:
-            display_name = "Setpoint"
+        """Set thermostat second display between auto, outside and setpoint temperature."""
+        if value["display"] == "default" and str(self._device_model) in ("1512", "740"):
+            raise ServiceValidationError(
+                translated_or_default(
+                    self.hass,
+                    "unsupported_value",
+                    f"Entity {self.entity_id} does not support attribute value 'default'.",
+                    entity=self.entity_id,
+                    value="default",
+                )
+            )
+
         self._client.set_second_display(value["id"], value["display"])
-        self._display2 = display_name
+        self._display2 = neviweb_to_ha_display2(value["display"])
 
     def set_backlight(self, value):
         """Set thermostat backlight «auto» = off when idle / on when active or «on» = always on.
@@ -3181,9 +3239,9 @@ class Neviweb130Thermostat(ClimateEntity):
         self._sound_conf = value["sound"]
 
     def set_hc_second_display(self, value):
-        """Set second display value for TH1134ZB-HC."""
+        """Set second display value for TH1134ZB-HC, exteriorTemperature, setpoint or none."""
         self._client.set_hc_display(value["id"], value["display"])
-        self._display2 = value["display"]
+        self._display2 = neviweb_to_ha_display2(value["display"])
 
     def set_language(self, value):
         """Set display language value for TH1134ZB-HC."""
@@ -3750,7 +3808,7 @@ class Neviweb130G2Thermostat(Neviweb130Thermostat):
                     self._temperature_format = device_data[ATTR_TEMP]
                     self._time_format = device_data[ATTR_TIME_FORMAT]
                     self._temp_display_value = device_data[ATTR_ROOM_TEMP_DISPLAY]
-                    self._display2 = device_data[ATTR_DISPLAY2]
+                    self._display2 = neviweb_to_ha_display2(device_data[ATTR_DISPLAY2])
                     if ATTR_DRSETPOINT in device_data:
                         self._drsetpoint_status = device_data[ATTR_DRSETPOINT]["status"]
                         self._drsetpoint_value = (
@@ -3789,7 +3847,15 @@ class Neviweb130G2Thermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -3966,7 +4032,7 @@ class Neviweb130FloorThermostat(Neviweb130Thermostat):
                     self._temperature_format = device_data[ATTR_TEMP]
                     self._time_format = device_data[ATTR_TIME_FORMAT]
                     self._temp_display_value = device_data[ATTR_ROOM_TEMP_DISPLAY]
-                    self._display2 = device_data[ATTR_DISPLAY2]
+                    self._display2 = neviweb_to_ha_display2(device_data[ATTR_DISPLAY2])
                     if ATTR_DRSETPOINT in device_data:
                         self._drsetpoint_status = device_data[ATTR_DRSETPOINT]["status"]
                         self._drsetpoint_value = (
@@ -4021,7 +4087,15 @@ class Neviweb130FloorThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -4210,7 +4284,7 @@ class Neviweb130LowThermostat(Neviweb130Thermostat):
                     self._temperature_format = device_data[ATTR_TEMP]
                     self._time_format = device_data[ATTR_TIME_FORMAT]
                     self._temp_display_value = device_data[ATTR_ROOM_TEMP_DISPLAY]
-                    self._display2 = device_data[ATTR_DISPLAY2]
+                    self._display2 = neviweb_to_ha_display2(device_data[ATTR_DISPLAY2])
                     percent = device_data[ATTR_OUTPUT_PERCENT_DISPLAY]
                     if not self.ignore_heat_level(self._last_setpoint_change, percent):
                         # Accept heat_level received (delay passed)
@@ -4272,7 +4346,15 @@ class Neviweb130LowThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -4447,7 +4529,7 @@ class Neviweb130DoubleThermostat(Neviweb130Thermostat):
                     self._temperature_format = device_data[ATTR_TEMP]
                     self._time_format = device_data[ATTR_TIME_FORMAT]
                     self._temp_display_value = device_data[ATTR_ROOM_TEMP_DISPLAY]
-                    self._display2 = device_data[ATTR_DISPLAY2]
+                    self._display2 = neviweb_to_ha_display2(device_data[ATTR_DISPLAY2])
                     if ATTR_DRSETPOINT in device_data:
                         self._drsetpoint_status = device_data[ATTR_DRSETPOINT]["status"]
                         self._drsetpoint_value = (
@@ -4484,7 +4566,15 @@ class Neviweb130DoubleThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -4656,7 +4746,7 @@ class Neviweb130WifiThermostat(Neviweb130Thermostat):
                     self._max_temp = device_data[ATTR_ROOM_SETPOINT_MAX]
                     self._temperature_format = device_data[ATTR_TEMP]
                     self._time_format = device_data[ATTR_TIME_FORMAT]
-                    self._display2 = device_data[ATTR_DISPLAY2]
+                    self._display2 = neviweb_to_ha_display2(device_data[ATTR_DISPLAY2])
                     if ATTR_DRSETPOINT in device_data:
                         self._drsetpoint_status = device_data[ATTR_DRSETPOINT]["status"]
                         self._drsetpoint_value = (
@@ -4703,7 +4793,15 @@ class Neviweb130WifiThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -4939,13 +5037,15 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            if (
-                self._sku != "TH1133WF"
-                and self._sku != "TH1133CR"
-                and self._sku != "TH1134WF"
-                and self._sku != "TH1134CR"
-            ):
+            try:
                 self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -5172,7 +5272,15 @@ class Neviweb130ColorWifiThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -5366,7 +5474,7 @@ class Neviweb130LowWifiThermostat(Neviweb130Thermostat):
                     self._time_format = device_data[ATTR_TIME_FORMAT]
                     self._temp_display_value = device_data[ATTR_ROOM_TEMP_DISPLAY]["value"]
                     self._temp_display_status = device_data[ATTR_ROOM_TEMP_DISPLAY]["status"]
-                    self._display2 = device_data[ATTR_DISPLAY2]
+                    self._display2 = neviweb_to_ha_display2(device_data[ATTR_DISPLAY2])
                     if ATTR_DRSETPOINT in device_data:
                         self._drsetpoint_status = device_data[ATTR_DRSETPOINT]["status"]
                         self._drsetpoint_value = (
@@ -5427,7 +5535,15 @@ class Neviweb130LowWifiThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -5655,7 +5771,7 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
                     self._max_temp = device_data[ATTR_ROOM_SETPOINT_MAX]
                     self._temperature_format = device_data[ATTR_TEMP]
                     self._time_format = device_data[ATTR_TIME_FORMAT]
-                    self._display2 = device_data[ATTR_DISPLAY2]
+                    self._display2 = neviweb_to_ha_display2(device_data[ATTR_DISPLAY2])
                     if ATTR_DRSETPOINT in device_data:
                         self._drsetpoint_status = device_data[ATTR_DRSETPOINT]["status"]
                         self._drsetpoint_value = (
@@ -5940,7 +6056,7 @@ class Neviweb130HcThermostat(Neviweb130Thermostat):
                     self._temperature_format = device_data[ATTR_TEMP]
                     self._time_format = device_data[ATTR_TIME_FORMAT]
                     self._temp_display_value = device_data[ATTR_ROOM_TEMP_DISPLAY]
-                    self._display2 = device_data[ATTR_DISPLAY2]
+                    self._display2 = neviweb_to_ha_display2(device_data[ATTR_DISPLAY2])
                     if ATTR_DRSETPOINT in device_data:
                         self._drsetpoint_status = device_data[ATTR_DRSETPOINT]["status"]
                         self._drsetpoint_value = (
@@ -5998,7 +6114,15 @@ class Neviweb130HcThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -7548,7 +7672,15 @@ class Neviweb130HeatCoolThermostat(Neviweb130Thermostat):
             status = neviweb_status.get(ATTR_OCCUPANCY)
             if isinstance(status, str):
                 self._occupancy_mode = status
-            self.do_stat(start)
+            try:
+                self.do_stat(start)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
+                _LOGGER.error(
+                    "Error in do_stat() for %s (%s): %s",
+                    self._name,
+                    self._id,
+                    err,
+                )
             try:
                 self.get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:

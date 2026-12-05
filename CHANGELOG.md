@@ -5,6 +5,7 @@ All modification for this custom_component will be added in this file.
 ## [v4.3.5] - 2026-11-__
 ### Added
 - Add Non-blocking startup: don't gate HA boot on the initial Neviweb devices polling.
+- Add energy statistic for TH1133CR and TH1134CR.
 
 ### Fix
 - Fix hvac_action for Wi-Fi device slow to report heating demand.
