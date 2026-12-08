@@ -79,7 +79,7 @@
       "fan_mode_not_supported": "Le mode de ventilation {mode} n’est pas supporté pour le modèle {model}.",
       "invalid_lock_value": "La valeur de verrouillage {lock} n’est pas supportée pour le modèle {model}.",
       "no_off_value": "L'entité {entity} ne supporte pas la valeur off.",
-      "unsupported_value": "L'entité {entity} ne supporte pas la valeur d'attribut '{value}'.",
+      "unsupported_value": "L'entité {entity} ne supporte pas la valeur d'attribut: {value}.",
       "multiple_heating_level": "L'entité {entity} ne supporte pas des niveaux de chauffe multiples avec la configuration actuelle.",
       "multiple_cooling_level": "L'entité {entity} ne supporte pas des niveaux de climatisation multiples avec la configuration actuelle.",
       "integer_needed": "Valeur invalide pour {param}, un nombre entier est requis.",
@@ -179,7 +179,7 @@
         }
       },
       "battery_status": {
-        "name": "Alerte Batterie",
+        "name": "État des Batteries",
         "state": {
           "on": "OK",
           "off": "Faible"
@@ -664,7 +664,7 @@
         "name": "refroidissement étape 2 décompte horaire total"
       },
       "daily_flow_count": {
-        "name": "Flux quotidien"
+        "name": "Débit quotidien"
       },
       "daily_kwh_count": {
         "name": "Énergie quotidienne"
@@ -743,6 +743,14 @@
       },
       "total_kwh_count": {
         "name": "Énergie totale"
+      },
+      "valve_closure": {
+        "name": "Fermeture de la Valve",
+        "state": {
+          "leak": "Alarme de fuite",
+          "user": "Action manuelle",
+          "water": "Fuite d'eau"
+        }
       },
       "water_temperature":{
         "name": "Température de l'eau"
