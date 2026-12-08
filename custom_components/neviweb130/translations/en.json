@@ -79,7 +79,7 @@
       "fan_mode_not_supported": "Fan mode {mode} is not supported for model {model}.",
       "invalid_lock_value": "Lock value {lock} is not supported for model {model}.",
       "no_off_value": "Entity {entity} does not support value off.",
-      "unsupported_value": "Entity {entity} does not support attribute value '{value}'.",
+      "unsupported_value": "Entity {entity} does not support attribute value: {value}.",
       "multiple_heating_level": "Entity {entity} does not support multiple levels of heating with current configuration.",
       "multiple_cooling_level": "Entity {entity} does not support multiple levels of cooling with current configuration.",
       "integer_needed": "Invalid value for {param}, must be an integer.",
@@ -743,6 +743,14 @@
       },
       "total_kwh_count": {
         "name": "Total Energy"
+      },
+      "valve_closure": {
+        "name": "Valve closure",
+        "state": {
+          "leak": "Leak alarm",
+          "user": "User action",
+          "water": "Water leak"
+        }
       },
       "water_temperature":{
         "name": "water temperature"
