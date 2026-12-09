@@ -393,7 +393,6 @@ SENSOR_TYPES: tuple[Neviweb130SensorEntityDescription, ...] = (
         native_unit_of_measurement="%",
         unit_class="percentage",
         mean_type=StatisticMeanType.ARITHMETIC,
-        entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:battery",
     ),
     Neviweb130SensorEntityDescription(
@@ -406,7 +405,6 @@ SENSOR_TYPES: tuple[Neviweb130SensorEntityDescription, ...] = (
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         unit_class=None,
         mean_type=StatisticMeanType.ARITHMETIC,
-        entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:battery-high",
     ),
     Neviweb130SensorEntityDescription(
