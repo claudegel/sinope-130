@@ -104,6 +104,7 @@ from .helpers import (
     async_notify_once_or_update,
     async_safe_get_device_attributes,
     file_exists,
+    ignore_early_update,
     safe_number,
     translate_error,
 )
@@ -255,7 +256,7 @@ async def async_setup_entry(
                                 coordinator,
                                 entry,
                             )
-                        else:
+                        else:  # IMPLEMENTED_WIFI_MESH_VALVE_MODEL
                             device_type = "flow"
                             device = Neviweb130WifiMeshValve(
                                 data,
@@ -564,7 +565,7 @@ async def async_add_data(conf_dir, device_dict, id, data, mark):
 
 
 class Neviweb130Valve(CoordinatorEntity, ValveEntity):
-    """Implementation of a Neviweb valve."""
+    """Implementation of a Neviweb VA4200ZB valve."""
 
     def __init__(self, data, device_info, name, sku, firmware, device_type, family, coordinator, entry):
         """Initialize."""
@@ -614,6 +615,7 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         self._flowmeter_timer = None
         self._hour_kwh: float = 0.0
         self._hourly_kwh_count: float = 0.0
+        self._last_valve_change: float | None = None
         raw_mark = retrieve_data(self._id, self._device_dict, 2)
         self._mark: str | float | int | None = raw_mark
         self._marker: str | float | None = None
@@ -802,6 +804,9 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         else:
             await self._client.async_set_onoff(self._id, "on")
 
+        self._last_valve_change = time.time()
+        self._motor_position = 100
+        self._motor_target = 100
         self._valve_status = "open"
         self._onoff = "on"
 
@@ -815,6 +820,9 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         else:
             await self._client.async_set_onoff(self._id, "off")
 
+        self._last_valve_change = time.time()
+        self._motor_position = 0
+        self._motor_target = 0
         self._valve_status = "closed"
         self._onoff = MODE_OFF
 
@@ -822,7 +830,7 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
 
     @property
     def valve_status(self):
-        """Return current valve status, open or closed."""
+        """Return current valve status, opened or closed."""
         return self._valve_status is not None
 
     @property
@@ -1108,9 +1116,8 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         divisor = WIFI_STAT_DIVISOR if self._is_wifi else ZIGBEE_STAT_DIVISOR
         if self._flowmeter_multiplier != 0:
             if start - self._energy_stat_time > self._stat_interval and self._energy_stat_time != 0:
-                today = dt_util.now().astimezone(dt_util.DEFAULT_TIME_ZONE).date()
+                today = dt_util.utcnow().date()
                 current_month = today.month
-                current_day = today.day
                 device_monthly_stats = await self._client.async_get_device_monthly_stats(self._id, False)
                 # _LOGGER.debug("%s device_monthly_stats = %s", self._name, device_monthly_stats)
                 if device_monthly_stats is not None and len(device_monthly_stats) > 1:
@@ -1140,7 +1147,7 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
                     k = 0
                     while k < n:
                         dt = dt_util.parse_datetime(device_daily_stats[k]["date"])
-                        if dt and dt_util.as_local(dt).month == current_month:
+                        if dt and dt_util.as_utc(dt).month == current_month:
                             daily_kwh_count += safe_number(device_daily_stats[k]["period"]) / divisor
                         k += 1
                     self._daily_kwh_count = round(daily_kwh_count, 2)
@@ -1163,7 +1170,7 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
                     k = 0
                     while k < n:
                         dt = dt_util.parse_datetime(device_hourly_stats[k]["date"])
-                        if dt and dt_util.as_local(dt).day == current_day:
+                        if dt and dt_util.as_utc(dt).date() == today:
                             hourly_kwh_count += safe_number(device_hourly_stats[k]["period"]) / divisor
                         k += 1
                     self._hourly_kwh_count = round(hourly_kwh_count, 2)
@@ -1377,36 +1384,47 @@ class Neviweb130WifiValve(Neviweb130Valve):
     @override
     async def async_update(self) -> None:
         if self._active:
-            LOAD_ATTRIBUTES = [
-                ATTR_WIFI,
-                ATTR_MOTOR_POS,
-                ATTR_MOTOR_TARGET,
-                ATTR_TEMP_ALARM,
-                ATTR_VALVE_INFO,
-                ATTR_BATTERY_VOLTAGE,
-                ATTR_BATTERY_STATUS,
-                ATTR_POWER_SUPPLY,
-                ATTR_BATT_ALERT,
-                ATTR_STM8_ERROR,
-                ATTR_FLOW_METER_CONFIG,
-                ATTR_FLOW_ALARM1,
-                ATTR_FLOW_ALARM2,
-                ATTR_TEMP_ACTION_LOW,
-                ATTR_BATT_ACTION_LOW,
-                ATTR_OCCUPANCY_SENSOR_DELAY,
-                ATTR_BATT_STATUS_NORMAL,
-                ATTR_BATT_PERCENT_NORMAL,
-                ATTR_WATER_LEAK_STATUS,
-                ATTR_AWAY_ACTION,
-            ]
             if self._sku in ("VA4200WZ", "VA4201WZ", "VA4220WZ", "VA4221WZ"):
-                WIZI_ATTRIBUTES = [ATTR_VALVE_CLOSURE]
+                LOAD_ATTRIBUTES = [
+                    ATTR_BATTERY_STATUS,
+                    ATTR_BATTERY_VOLTAGE,
+                    ATTR_BATT_ALERT,
+                    ATTR_BATT_PERCENT_NORMAL,
+                    ATTR_BATT_STATUS_NORMAL,
+                    ATTR_MOTOR_POS,
+                    ATTR_MOTOR_TARGET,
+                    ATTR_POWER_SUPPLY,
+                    ATTR_STM8_ERROR,
+                    ATTR_TEMP_ALARM,
+                    ATTR_VALVE_CLOSURE,
+                ]
             else:
-                WIZI_ATTRIBUTES = []
+                LOAD_ATTRIBUTES = [
+                    ATTR_WIFI,
+                    ATTR_MOTOR_POS,
+                    ATTR_MOTOR_TARGET,
+                    ATTR_TEMP_ALARM,
+                    ATTR_VALVE_INFO,
+                    ATTR_BATTERY_VOLTAGE,
+                    ATTR_BATTERY_STATUS,
+                    ATTR_POWER_SUPPLY,
+                    ATTR_BATT_ALERT,
+                    ATTR_STM8_ERROR,
+                    ATTR_FLOW_METER_CONFIG,
+                    ATTR_FLOW_ALARM1,
+                    ATTR_FLOW_ALARM2,
+                    ATTR_TEMP_ACTION_LOW,
+                    ATTR_BATT_ACTION_LOW,
+                    ATTR_OCCUPANCY_SENSOR_DELAY,
+                    ATTR_BATT_STATUS_NORMAL,
+                    ATTR_BATT_PERCENT_NORMAL,
+                    ATTR_WATER_LEAK_STATUS,
+                    ATTR_AWAY_ACTION,
+                ]
 
             """Get the latest data from Neviweb and update the state."""
             start = time.time()
-            attributes = LOAD_ATTRIBUTES + WIZI_ATTRIBUTES
+            attributes = LOAD_ATTRIBUTES
             _LOGGER.debug("Updated attributes for %s (firmware: %s): %s", self._name, self._firmware, attributes)
             device_data: dict[str, Any]
             if self.safe_mode:
@@ -1437,7 +1455,7 @@ class Neviweb130WifiValve(Neviweb130Valve):
                         self._valve_status = STATE_VALVE_STATUS if self._valve_info_status == "opened" else "closed"
                     else:
                         motor_pos = device_data.get(ATTR_MOTOR_POS)
-                        if motor_pos is not None:
+                        if not ignore_early_update(self._name, self._last_valve_change, ATTR_MOTOR_POS, motor_pos):
                             self._valve_status = STATE_VALVE_STATUS if motor_pos == 100 else "closed"
                     self._onoff = "on" if self._valve_status == STATE_VALVE_STATUS else MODE_OFF
                     self._temp_alert = device_data[ATTR_TEMP_ALARM]
@@ -1447,33 +1465,8 @@ class Neviweb130WifiValve(Neviweb130Valve):
                     self._battery_status = device_data[ATTR_BATTERY_STATUS]
                     self._power_supply = device_data[ATTR_POWER_SUPPLY]
                     self._battery_alert = device_data[ATTR_BATT_ALERT]
-                    water_leak_status = device_data.get(ATTR_WATER_LEAK_STATUS)
-                    if water_leak_status is not None:
-                        self._water_leak_status = water_leak_status
-                    flow_meter_config = device_data.get(ATTR_FLOW_METER_CONFIG, {})
-                    flow_meter_offset = flow_meter_config.get("offset")
-
-                    if self._water_leak_status == "flowMeter" and flow_meter_offset not in (None, 0):
-                        msg = await translate_error(
-                            self.hass,
-                            "error_code",
-                            code=self._water_leak_status,
-                            message="",
-                            name=self._name,
-                            id=self._id,
-                            sku=self._sku,
-                        )
-                        await async_notify_critical(
-                            self.hass,
-                            msg,
-                            title=f"Neviweb130 integration {VERSION}",
-                            notification_id="neviweb130_device_error",
-                        )
                     self._motor_position = device_data[ATTR_MOTOR_POS]
                     self._motor_target = device_data.get(ATTR_MOTOR_TARGET, self._motor_target)
-                    if self._sku in ("VA4200WZ", "VA4201WZ", "VA4220WZ", "VA4221WZ"):
-                        closure = device_data.get(ATTR_VALVE_CLOSURE, {})
-                        self._valve_closure = closure.get("source", self._valve_closure)
                     stm8_error = device_data.get(ATTR_STM8_ERROR, {})
                     if stm8_error:
                         self._stm8Error_motorJam = stm8_error.get("motorJam", self._stm8Error_motorJam)
@@ -1484,38 +1477,65 @@ class Neviweb130WifiValve(Neviweb130Valve):
                         self._stm8Error_motorJam = False
                         self._stm8Error_motorPosition = False
                         self._stm8Error_motorLimit = False
-                    meter_config = device_data.get(ATTR_FLOW_METER_CONFIG, {})
-                    self._flowmeter_multiplier = meter_config.get("multiplier", self._flowmeter_multiplier)
-                    self._flowmeter_offset = meter_config.get("offset", self._flowmeter_offset)
-                    self._flowmeter_divisor = meter_config.get("divisor", self._flowmeter_divisor)
-                    self._flowmeter_model = model_to_HA(self._flowmeter_multiplier)
-                    flow_alarm_1 = device_data.get(ATTR_FLOW_ALARM1, {})
-                    actions = flow_alarm_1.get("actions", {})
-                    self._flowmeter_opt_alarm_1 = actions.get(ATTR_TRIGGER_ALARM, self._flowmeter_opt_alarm_1)
-                    self._flowmeter_opt_action_1 = actions.get(ATTR_CLOSE_VALVE, self._flowmeter_opt_action_1)
-                    self._flowmeter_opt_flow_min_1 = flow_alarm_1.get("flowMin", self._flowmeter_opt_flow_min_1)
-                    self._flowmeter_opt_duration_1 = flow_alarm_1.get("duration", self._flowmeter_opt_duration_1)
-                    self._flowmeter_opt_observationPeriod_1 = flow_alarm_1.get(
-                        "observationPeriod",
-                        self._flowmeter_opt_observationPeriod_1,
-                    )
-                    flow_alarm_2 = device_data.get(ATTR_FLOW_ALARM2, {})
-                    actions_2 = flow_alarm_2.get("actions", {})
-                    self._flowmeter_opt_alarm_2 = actions_2.get(ATTR_TRIGGER_ALARM, self._flowmeter_opt_alarm_2)
-                    self._flowmeter_opt_action_2 = actions_2.get(ATTR_CLOSE_VALVE, self._flowmeter_opt_action_2)
-                    self._flowmeter_opt_flow_min_2 = flow_alarm_2.get("flowMin", self._flowmeter_opt_flow_min_2)
-                    self._flowmeter_opt_duration_2 = flow_alarm_2.get("duration", self._flowmeter_opt_duration_2)
-                    self._flowmeter_opt_observationPeriod_2 = flow_alarm_2.get(
-                        "observationPeriod",
-                        self._flowmeter_opt_observationPeriod_2,
-                    )
-                    self._temp_action_low = device_data.get(ATTR_TEMP_ACTION_LOW, self._temp_action_low)
-                    self._batt_action_low = device_data.get(ATTR_BATT_ACTION_LOW, self._batt_action_low)
-                    self._occupancy_delay = device_data.get(ATTR_OCCUPANCY_SENSOR_DELAY, self._occupancy_delay)
-                    self._rssi = device_data.get(ATTR_WIFI, self._rssi)
                     self._batt_percent_normal = device_data.get(ATTR_BATT_PERCENT_NORMAL, self._batt_percent_normal)
                     self._batt_status_normal = device_data.get(ATTR_BATT_STATUS_NORMAL, self._batt_status_normal)
-                    self._away_action = device_data.get(ATTR_AWAY_ACTION, self._away_action)
+
+                    if self._sku not in ("VA4200WZ", "VA4201WZ", "VA4220WZ", "VA4221WZ"):
+                        water_leak_status = device_data.get(ATTR_WATER_LEAK_STATUS)
+                        if water_leak_status is not None:
+                            self._water_leak_status = water_leak_status
+                        flow_meter_config = device_data.get(ATTR_FLOW_METER_CONFIG, {})
+                        flow_meter_offset = flow_meter_config.get("offset")
+
+                        if self._water_leak_status == "flowMeter" and flow_meter_offset not in (None, 0):
+                            msg = await translate_error(
+                                self.hass,
+                                "error_code",
+                                code=self._water_leak_status,
+                                message="",
+                                name=self._name,
+                                id=self._id,
+                                sku=self._sku,
+                            )
+                            await async_notify_critical(
+                                self.hass,
+                                msg,
+                                title=f"Neviweb130 integration {VERSION}",
+                                notification_id="neviweb130_device_error",
+                            )
+                        self._flowmeter_multiplier = flow_meter_config.get("multiplier", self._flowmeter_multiplier)
+                        self._flowmeter_offset = flow_meter_config.get("offset", self._flowmeter_offset)
+                        self._flowmeter_divisor = flow_meter_config.get("divisor", self._flowmeter_divisor)
+                        self._flowmeter_model = model_to_HA(self._flowmeter_multiplier)
+                        flow_alarm_1 = device_data.get(ATTR_FLOW_ALARM1, {})
+                        actions = flow_alarm_1.get("actions", {})
+                        self._flowmeter_opt_alarm_1 = actions.get(ATTR_TRIGGER_ALARM, self._flowmeter_opt_alarm_1)
+                        self._flowmeter_opt_action_1 = actions.get(ATTR_CLOSE_VALVE, self._flowmeter_opt_action_1)
+                        self._flowmeter_opt_flow_min_1 = flow_alarm_1.get("flowMin", self._flowmeter_opt_flow_min_1)
+                        self._flowmeter_opt_duration_1 = flow_alarm_1.get("duration", self._flowmeter_opt_duration_1)
+                        self._flowmeter_opt_observationPeriod_1 = flow_alarm_1.get(
+                            "observationPeriod",
+                            self._flowmeter_opt_observationPeriod_1,
+                        )
+                        flow_alarm_2 = device_data.get(ATTR_FLOW_ALARM2, {})
+                        actions_2 = flow_alarm_2.get("actions", {})
+                        self._flowmeter_opt_alarm_2 = actions_2.get(ATTR_TRIGGER_ALARM, self._flowmeter_opt_alarm_2)
+                        self._flowmeter_opt_action_2 = actions_2.get(ATTR_CLOSE_VALVE, self._flowmeter_opt_action_2)
+                        self._flowmeter_opt_flow_min_2 = flow_alarm_2.get("flowMin", self._flowmeter_opt_flow_min_2)
+                        self._flowmeter_opt_duration_2 = flow_alarm_2.get("duration", self._flowmeter_opt_duration_2)
+                        self._flowmeter_opt_observationPeriod_2 = flow_alarm_2.get(
+                            "observationPeriod",
+                            self._flowmeter_opt_observationPeriod_2,
+                        )
+                        self._temp_action_low = device_data.get(ATTR_TEMP_ACTION_LOW, self._temp_action_low)
+                        self._batt_action_low = device_data.get(ATTR_BATT_ACTION_LOW, self._batt_action_low)
+                        self._occupancy_delay = device_data.get(ATTR_OCCUPANCY_SENSOR_DELAY, self._occupancy_delay)
+                        self._rssi = device_data.get(ATTR_WIFI, self._rssi)
+                        self._away_action = device_data.get(ATTR_AWAY_ACTION, self._away_action)
+
+                    else:
+                        closure = device_data.get(ATTR_VALVE_CLOSURE, {})
+                        self._valve_closure = closure.get("source", self._valve_closure)
 
                 else:
                     _LOGGER.warning(
@@ -1547,52 +1567,79 @@ class Neviweb130WifiValve(Neviweb130Valve):
     def extra_state_attributes(self) -> Mapping[str, Any]:
         """Return the extra state attributes."""
         data = {}
+        if self._sku not in ("VA4200WZ", "VA4201WZ", "VA4220WZ", "VA4221WZ"):
+            data.update(
+                {
+                    "temperature_alert": self._temp_alert,
+                    "leak_icon": self.leak_icon,
+                    "battery_level": voltage_to_percentage(self._battery_voltage, 4),
+                    "battery_voltage": self._battery_voltage,
+                    "battery_status": self._battery_status,
+                    "battery_icon": self.battery_icon,
+                    "power_supply": self._power_supply,
+                    "battery_alert": self._battery_alert,
+                    "motor_position": self._motor_position,
+                    "motor_target_position": self._motor_target,
+                    "water_leak_status": self._water_leak_status,
+                    "valve_status": self._valve_info_status,
+                    "valve_cause": self._valve_info_cause,
+                    "valve_info_id": self._valve_info_id,
+                    "alert_motor_jam": self._stm8Error_motorJam,
+                    "alert_motor_position": self._stm8Error_motorPosition,
+                    "alert_motor_limit": self._stm8Error_motorLimit,
+                    "away_action": self._away_action,
+                    "flow_meter_alarm_delay_1": neviweb_to_ha_delay(self._flowmeter_opt_observationPeriod_1),
+                    "flow_meter_alarm_duration_1": neviweb_to_ha_delay(self._flowmeter_opt_duration_1),
+                    "flow_meter_alarm_flowMin_1": self._flowmeter_opt_flow_min_1,
+                    "flowmeter_options_1": trigger_close(self._flowmeter_opt_action_1, self._flowmeter_opt_alarm_1),
+                    "flow_meter_alarm_delay_2": neviweb_to_ha_delay(self._flowmeter_opt_observationPeriod_2),
+                    "flow_meter_alarm_duration_2": neviweb_to_ha_delay(self._flowmeter_opt_duration_2),
+                    "flow_meter_alarm_flowMin_2": self._flowmeter_opt_flow_min_2,
+                    "flowmeter_options_2": trigger_close(self._flowmeter_opt_action_2, self._flowmeter_opt_alarm_2),
+                    "temp_action_low": self._temp_action_low,
+                    "batt_action_low": self._batt_action_low,
+                    "battery_percent_normalized": self._batt_percent_normal,
+                    "battery_status_normalized": self._batt_status_normal,
+                    "flow_meter_multiplier": self._flowmeter_multiplier,
+                    "flow_meter_offset": self._flowmeter_offset,
+                    "flow_meter_divisor": self._flowmeter_divisor,
+                    "flow_meter_model": self._flowmeter_model,
+                    "occupancy_sensor_delay": neviweb_to_ha_delay(self._occupancy_delay),
+                    "total_flow_count": L_2_sqm(self._total_kwh_count),
+                    "monthly_flow_count": L_2_sqm(self._monthly_kwh_count),
+                    "daily_flow_count": L_2_sqm(self._daily_kwh_count),
+                    "hourly_flow_count": L_2_sqm(self._hourly_kwh_count),
+                    "hourly_flow": L_2_sqm(self._hour_kwh),
+                    "daily_flow": L_2_sqm(self._today_kwh),
+                    "monthly_flow": L_2_sqm(self._month_kwh),
+                    "last_flow_stat_update": self._mark,
+                    "rssi": self._rssi,
+                }
+            )
+        else:
+            data.update(
+                {
+                    "temperature_alert": self._temp_alert,
+                    "alert_motor_jam": self._stm8Error_motorJam,
+                    "alert_motor_position": self._stm8Error_motorPosition,
+                    "alert_motor_limit": self._stm8Error_motorLimit,
+                    "battery_alert": self._battery_alert,
+                    "battery_icon": self.battery_icon,
+                    "battery_level": voltage_to_percentage(self._battery_voltage, 4),
+                    "battery_status": self._battery_status,
+                    "battery_voltage": self._battery_voltage,
+                    "battery_percent_normalized": self._batt_percent_normal,
+                    "battery_status_normalized": self._batt_status_normal,
+                    "flow_meter_model": self._flowmeter_model,
+                    "motor_position": self._motor_position,
+                    "motor_target_position": self._motor_target,
+                    "power_supply": self._power_supply,
+                    "valve_closure_source": self._valve_closure,
+                    "valve_status": self._valve_status,
+                }
+            )
         data.update(
             {
-                "temperature_alert": self._temp_alert,
-                "leak_icon": self.leak_icon,
-                "battery_level": voltage_to_percentage(self._battery_voltage, 4),
-                "battery_voltage": self._battery_voltage,
-                "battery_status": self._battery_status,
-                "battery_icon": self.battery_icon,
-                "power_supply": self._power_supply,
-                "battery_alert": self._battery_alert,
-                "motor_position": self._motor_position,
-                "motor_target_position": self._motor_target,
-                "water_leak_status": self._water_leak_status,
-                "valve_status": self._valve_info_status,
-                "valve_cause": self._valve_info_cause,
-                "valve_info_id": self._valve_info_id,
-                "alert_motor_jam": self._stm8Error_motorJam,
-                "alert_motor_position": self._stm8Error_motorPosition,
-                "alert_motor_limit": self._stm8Error_motorLimit,
-                "away_action": self._away_action,
-                "flow_meter_alarm_delay_1": neviweb_to_ha_delay(self._flowmeter_opt_observationPeriod_1),
-                "flow_meter_alarm_duration_1": neviweb_to_ha_delay(self._flowmeter_opt_duration_1),
-                "flow_meter_alarm_flowMin_1": self._flowmeter_opt_flow_min_1,
-                "flowmeter_options_1": trigger_close(self._flowmeter_opt_action_1, self._flowmeter_opt_alarm_1),
-                "flow_meter_alarm_delay_2": neviweb_to_ha_delay(self._flowmeter_opt_observationPeriod_2),
-                "flow_meter_alarm_duration_2": neviweb_to_ha_delay(self._flowmeter_opt_duration_2),
-                "flow_meter_alarm_flowMin_2": self._flowmeter_opt_flow_min_2,
-                "flowmeter_options_2": trigger_close(self._flowmeter_opt_action_2, self._flowmeter_opt_alarm_2),
-                "temp_action_low": self._temp_action_low,
-                "batt_action_low": self._batt_action_low,
-                "battery_percent_normalized": self._batt_percent_normal,
-                "battery_status_normalized": self._batt_status_normal,
-                "flow_meter_multiplier": self._flowmeter_multiplier,
-                "flow_meter_offset": self._flowmeter_offset,
-                "flow_meter_divisor": self._flowmeter_divisor,
-                "flow_meter_model": self._flowmeter_model,
-                "occupancy_sensor_delay": neviweb_to_ha_delay(self._occupancy_delay),
-                "total_flow_count": L_2_sqm(self._total_kwh_count),
-                "monthly_flow_count": L_2_sqm(self._monthly_kwh_count),
-                "daily_flow_count": L_2_sqm(self._daily_kwh_count),
-                "hourly_flow_count": L_2_sqm(self._hourly_kwh_count),
-                "hourly_flow": L_2_sqm(self._hour_kwh),
-                "daily_flow": L_2_sqm(self._today_kwh),
-                "monthly_flow": L_2_sqm(self._month_kwh),
-                "last_flow_stat_update": self._mark,
-                "rssi": self._rssi,
                 "sku": self._sku,
                 "device_model": self._device_model,
                 "device_model_cfg": self._device_model_cfg,
@@ -1603,12 +1650,7 @@ class Neviweb130WifiValve(Neviweb130Valve):
                 "id": self._id,
             }
         )
-        if self._sku in ("VA4200WZ", "VA4201WZ", "VA4220WZ", "VA4221WZ"):
-            data.update(
-                {
-                    "valve_closure_source": self._valve_closure,
-                }
-            )
+
         return data
 
 
