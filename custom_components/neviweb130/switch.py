@@ -803,13 +803,13 @@ class Neviweb130Switch(SwitchEntity):
         self._controlled_device = None
         self._cur_temp = None
         self._current_power_w = 0
-        self._daily_kwh_count: float = 0.0
+        self._daily_kwh_count: float | None = None
         self._drstatus_active = "off"
         self._drstatus_onoff = "off"
         self._drstatus_optout = "off"
         self._energy_stat_time = time.time() - 1500
         self._hour_kwh: float = 0.0
-        self._hourly_kwh_count: float = 0.0
+        self._hourly_kwh_count: float | None = None
         self._input_1_off_delay = 0
         self._input_1_on_delay = 0
         self._input_2_off_delay = 0
@@ -820,7 +820,7 @@ class Neviweb130Switch(SwitchEntity):
         self._mark: float | int = 0
         self._marker: float | int | None = None
         self._month_kwh: float = 0.0
-        self._monthly_kwh_count: float = 0.0
+        self._monthly_kwh_count: float | None = None
         self._onoff = None
         self._onoff2 = None
         self._output_name_1 = "Not set"
@@ -832,7 +832,7 @@ class Neviweb130Switch(SwitchEntity):
         self._timer = 0
         self._timer2 = 0
         self._today_kwh: float = 0.0
-        self._total_kwh_count: float = 0.0
+        self._total_kwh_count: float | None = None
         self._water_temp_min = None
 
     def update(self):
@@ -1112,12 +1112,18 @@ class Neviweb130Switch(SwitchEntity):
             #            _LOGGER.warning("%s device_monthly_stats = %s", self._name, device_monthly_stats)
             if device_monthly_stats is not None and len(device_monthly_stats) > 1:
                 n = len(device_monthly_stats)
+                total_kwh_count = 0.0
                 monthly_kwh_count = 0.0
                 k = 0
                 while k < n:
-                    monthly_kwh_count += safe_number(device_monthly_stats[k]["period"]) / 1000
+                    month_kwh = safe_number(device_monthly_stats[k]["period"]) / 1000
+                    total_kwh_count += month_kwh
+                    dt = dt_util.parse_datetime(device_monthly_stats[k]["date"])
+                    if dt and dt_util.as_utc(dt).year == today.year:
+                        monthly_kwh_count += month_kwh
                     k += 1
                 self._monthly_kwh_count = round(monthly_kwh_count, 3)
+                self._total_kwh_count = round(total_kwh_count, 3)
                 self._month_kwh = round(safe_number(device_monthly_stats[n - 1]["period"]) / 1000, 3)
                 dt_month = dt_util.parse_datetime(device_monthly_stats[n - 1]["date"])
                 if dt_month is not None:
@@ -1192,19 +1198,7 @@ class Neviweb130Switch(SwitchEntity):
                         name=self._name,
                     )
                 )
-            if self._total_kwh_count == 0.0:
-                self._total_kwh_count = round(
-                    self._monthly_kwh_count + self._daily_kwh_count + self._hourly_kwh_count,
-                    3,
-                )
-                # async_add_data(self._id, self._total_kwh_count, self._marker)
-                # self.async_write_ha_state()
-                self._mark = self._marker if self._marker is not None else 0
-            else:
-                if self._marker != self._mark:
-                    self._total_kwh_count += round(self._hour_kwh, 3)
-                    # save_data(self._id, self._total_kwh_count, self._marker)
-                    self._mark = self._marker if self._marker is not None else 0
+            self._mark = self._marker if self._marker is not None else 0
             self._energy_stat_time = time.time()
         if self._energy_stat_time == 0:
             self._energy_stat_time = start

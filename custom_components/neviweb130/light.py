@@ -513,12 +513,12 @@ class Neviweb130Light(LightEntity):
         self._is_sedna_new_dimmer = device_info["signature"]["model"] in DEVICE_MODEL_SED_NEW_DIMMER
         self._active = True
         self._brightness_pct = 0
-        self._daily_kwh_count: float = 0.0
+        self._daily_kwh_count: float | None = None
         self._double_up = None
         self._energy_stat_time = time.time() - 1500
         self._error_code = None
         self._hour_kwh: float = 0.0
-        self._hourly_kwh_count: float = 0.0
+        self._hourly_kwh_count: float | None = None
         self._intensity_min = 600
         self._keypad = "Unlocked"
         self._led_off = "0,0,0,0"
@@ -528,14 +528,14 @@ class Neviweb130Light(LightEntity):
         self._mark: str | float | None = None
         self._marker: str | float | None = None
         self._month_kwh: float = 0.0
-        self._monthly_kwh_count: float = 0.0
+        self._monthly_kwh_count: float | None = None
         self._onoff = None
         self._phase_control = None
         self._rssi = None
         self._snooze = 0.0
         self._timer = 0
         self._today_kwh: float = 0.0
-        self._total_kwh_count: float = 0.0
+        self._total_kwh_count: float | None = None
         self._wattage = 0
         self._wattage_status = None
 
@@ -819,12 +819,18 @@ class Neviweb130Light(LightEntity):
             #            _LOGGER.debug("%s device_monthly_stats = %s", self._name, device_monthly_stats)
             if device_monthly_stats is not None and len(device_monthly_stats) > 1:
                 n = len(device_monthly_stats)
+                total_kwh_count = 0.0
                 monthly_kwh_count = 0.0
                 k = 0
                 while k < n:
-                    monthly_kwh_count += safe_number(device_monthly_stats[k]["period"]) / 1000
+                    month_kwh = safe_number(device_monthly_stats[k]["period"]) / 1000
+                    total_kwh_count += month_kwh
+                    dt = dt_util.parse_datetime(device_monthly_stats[k]["date"])
+                    if dt and dt_util.as_utc(dt).year == today.year:
+                        monthly_kwh_count += month_kwh
                     k += 1
                 self._monthly_kwh_count = round(monthly_kwh_count, 3)
+                self._total_kwh_count = round(total_kwh_count, 3)
                 self._month_kwh = round(safe_number(device_monthly_stats[n - 1]["period"]) / 1000, 3)
                 dt_month = dt_util.parse_datetime(device_monthly_stats[n - 1]["date"])
                 if dt_month is not None:
@@ -901,17 +907,7 @@ class Neviweb130Light(LightEntity):
                         name=self._name,
                     )
                 )
-            if self._total_kwh_count == 0.0:
-                self._total_kwh_count = round(
-                    self._monthly_kwh_count + self._daily_kwh_count + self._hourly_kwh_count,
-                    3,
-                )
-                self._mark = self._marker
-            else:
-                if self._marker != self._mark:
-                    self._total_kwh_count += round(self._hour_kwh, 3)
-                    # save_data(self._id, self._total_kwh_count, self._marker)
-                    self._mark = self._marker
+            self._mark = self._marker
             # _LOGGER.debug("Device dict updated: %s", device_dict)
             self._energy_stat_time = time.time()
         if self._energy_stat_time == 0:
