@@ -63,6 +63,14 @@ BINARY_SENSOR_TYPES: Final[tuple[Neviweb130BinarySensorEntityDescription, ...]] 
         icon_fn=static_icon("mdi:pipe-leak", "mdi:pipe"),
     ),
     Neviweb130BinarySensorEntityDescription(
+        key="valve_status",
+        device_class=BinarySensorDeviceClass.MOISTURE,
+        translation_key="valve_status",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        is_on_fn=lambda data, attr: str(data[attr]).lower() in {"closed"},
+        icon_fn=static_icon("mdi:pipe-leak", "mdi:pipe"),
+    ),
+    Neviweb130BinarySensorEntityDescription(
         key="stm8Error_motorJam",
         device_class=BinarySensorDeviceClass.PROBLEM,
         translation_key="motor_jam_error",
@@ -92,7 +100,7 @@ BINARY_SENSOR_TYPES: Final[tuple[Neviweb130BinarySensorEntityDescription, ...]] 
         device_class=BinarySensorDeviceClass.BATTERY,
         translation_key="battery_status",
         entity_category=EntityCategory.DIAGNOSTIC,
-        is_on_fn=lambda data, attr: str(data[attr]).lower() in {"low"},
+        is_on_fn=lambda data, attr: str(data[attr]).lower() in {"ok"},
         icon_fn=static_icon("mdi:battery-80", "mdi:battery-alert-variant-outline"),
     ),
     Neviweb130BinarySensorEntityDescription(
