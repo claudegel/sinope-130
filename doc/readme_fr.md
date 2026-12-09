@@ -93,6 +93,7 @@ Voici une liste des appareils actuellement pris en charge. En gros, c'est tout c
   - Flextherm concerto connect FLP55 thermostat de sol (sku FLP55 ne fourni pas de statistique énergétique dans Neviweb)
   - Flextherm True Comfort, thermostat de sol
   - SRM40, thermostat de sol
+  - Schluter DITRA-HEAT-E-RS1, thermostat de sol Wi-Fi (sur le nuage Schluter, requiert `cloud: schluter`)
 - **Contrôleur de pompe à chaleur**:
   - Sinopé HP6000ZB-GE, pour les thermopompes Ouellet avec connecteur Gree
   - Sinopé HP6000ZB-MA, pour les thermopompes Ouellet, Convectair avec connecteur Midea
@@ -234,6 +235,7 @@ Home Assistant.
 neviweb130:
   username: '«your Neviweb username»'
   password: '«your Neviweb password»'
+  cloud: neviweb   # ou schluter pour un compte Schluter DITRA-HEAT
   network: '«your gt130 location name in Neviweb»'   # gt130 emplacement dans Neviweb
   network2: '«your second location name in Neviweb»' # 2e emplacement
   network3: '«your third location name in Neviweb»'  # 3e emplacement
@@ -259,6 +261,7 @@ custom_component qui peut s'exécuter avec ce custom_component dans HA.
 |-------------------|----------|--------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **username**      | Oui      |                                                                                                                    | Votre adresse email utilisée pour vous connecter à Neviweb.                                                                                                                                                                                 |
 | **password**      | Oui      |                                                                                                                    | le mot de passe de votre compte Neviweb.                                                                                                                                                                                                       |
+| **cloud**         | non      | neviweb                                                                                                            | Nuage auquel se connecter : `neviweb` (neviweb.com) ou `schluter` (schluterditraheat.com, thermostats Wi-Fi Schluter DITRA-HEAT comme le DITRA-HEAT-E-RS1).                                                                                    |
 | **network**       | non      | s'il n'est pas spécifié, le 1er emplacement trouvé est utilisé. Écrivez le nom de l'emplacement GT130 dans Neviweb que vous souhaitez contrôler. | Le nom du réseau est le nom de l'emplacement dans Neviweb écrit en haut au centre de la première page, où vos appareils Wi-Fi ou Zigbee sont enregistrés.                                                                                         |
 | **network2**      | non      | 2nd réseaux (emplacement) trouvé                                                                                   | Le nom du deuxième emplacement que vous souhaitez contrôler (Zigbee et/ou Wi-Fi uniquement). Ne l'ajoutez pas si vous n'avez qu'un seul réseau.                                                                                                 |
 | **network3**      | non      | 3rd réseaux (emplacement) trouvé                                                                                   | Le nom du troisième emplacement que vous souhaitez contrôler (Zigbee et/ou Wi-Fi uniquement). Ne l'ajoutez pas si vous n'avez qu'un seul réseau.                                                                                             |
@@ -274,6 +277,25 @@ configuration, le réseau du GT125 sera capté accidentellement. Si vous ne disp
 noms comme lors de la configuration, les deux premiers réseaux trouvés seront automatiquement récupérés. Si vous préférez ajouter des noms de réseaux 
 assurez-vous qu'ils soient écrits « exactement » comme dans Neviweb. (première lettre majuscule ou non). Évitez également les lettres accentuées 
 car Home Assistant les supprimera et le nom de l'emplacement ne correspondra pas, empêchant le chargement de custom_component.
+
+Les thermostats Schluter DITRA-HEAT-E-RS1 sont enregistrés sur le nuage de Schluter basé sur Neviweb (schluterditraheat.com),
+et non sur neviweb.com. Pour les utiliser, indiquez le nom d'utilisateur et le mot de passe de votre compte Schluter DITRA-HEAT
+(celui utilisé dans l'application Schluter DITRA-HEAT ou sur schluterditraheat.com) et ajoutez `cloud: schluter`. Sans `cloud`, neviweb130 se connecte à Neviweb comme avant.
+
+Le DITRA-HEAT-E-RS1 a les mêmes attributs que les autres thermostats de sol Wi-Fi, plus :
+- **floor_setpoint_pwm** : puissance de chauffe du plancher en %, utilisée seulement quand sensor_mode est regulator (floorSetpointPwm, 0-80 % par pas de 5 %). En mode floor ou ambient, ce n'est pas la consigne active.
+- **floor_setpoint_pwm_min**, **floor_setpoint_pwm_max** : limites de floor_setpoint_pwm, en % (floorSetpointPwmMin, floorSetpointPwmMax).
+- **floor_sensor_offset** : décalage de la sonde de plancher en °C, de -10 à 10 °C par pas de 0,5 °C (floorSensorOffset).
+- **floor_setpoint_pwm_timeout** : durée du mode régulateur, en minutes : 0 = désactivé, ou de 60 à 1380 par pas de
+  60 minutes (floorSetpointPwmTimeout).
+- **language** : langue de l'affichage (language).
+
+Le RS1 retourne drStatus mais pas drSetpoint, donc eco_setpoint_status et eco_setpoint_delta restent à leur valeur par défaut.
+
+Le RS1 a aussi un mode de protection contre le gel (« Frost safe » dans l'application Schluter, setpointMode
+frostProtection). Dans Home Assistant, c'est le préréglage **frost_protection**. Choisir ensuite home, away ou none
+remet le thermostat dans le mode auto, manuel ou arrêt où il était avant. Si Home Assistant redémarre pendant la
+protection contre le gel, ce mode n'est plus connu et le thermostat revient en mode auto.
 
 ## Configuration multi-comptes
 (nouveau dans la version 3.1.0)
@@ -301,6 +323,11 @@ neviweb130:
       password: 'parents_password'
       location: '5678'           # Optionel: location id/name (ou utiliser 'network')
       prefix: 'parents'          # Optionel: pseudonyme de compte (utilisé dans la dénomination des entités)
+
+    # Compte Schluter DITRA-HEAT (schluterditraheat.com)
+    - username: 'schluter_email@example.com'
+      password: 'schluter_password'
+      cloud: 'schluter'          # Optionel: neviweb (défaut) ou schluter
   
   # Paramètres globaux (s'appliquent à tous les comptes)
   scan_interval: 360
@@ -347,6 +374,7 @@ Les paramètres sont en anglais. Il ne faut pas les traduire.
 | **location2** (ou **network2**) | non | deuxième emplacement trouvé | Identifiant/nom d'emplacement pour ce compte (réseau n° 2).
 | **location3** (ou **network3**) | non | troisième emplacement trouvé | Identifiant/nom d'emplacement pour ce compte (réseau n° 3).
 | **prefix** | non | (vide) | Alias ​​de compte facultatif utilisé dans la dénomination de l’entité pour distinguer les comptes.
+| **cloud** | non | valeur globale de `cloud` (`neviweb`) | Nuage pour ce compte, `neviweb` ou `schluter`, pour combiner des comptes Neviweb et Schluter.
 
 **Notes:**
 - `préfixe` est facultatif. S'il est omis, il n'est pas inclus dans le nom de l'entité (Home Assistant peut suffixer automatiquementent
@@ -359,7 +387,8 @@ Les paramètres sont en anglais. Il ne faut pas les traduire.
   - Si vous omettez tous les emplacements, l'intégration utilisera automatiquement les 1 à 3 premiers emplacements renvoyés par Neviweb.
   - Ou vous pouvez définir explicitement « location2 » et « location3 ».
 - "location*" et "network*" sont tous deux acceptés comme alias dans le nouveau format par souci de cohérence avec l'ancien format.
-- Les paramètres globaux (`scan_interval`, `homekit_mode`, etc.) s'appliquent à tous les comptes.
+- Les paramètres globaux (`scan_interval`, `homekit_mode`, etc.) s'appliquent à tous les comptes. Un `cloud` défini pour un compte
+  remplace le `cloud` global.
 - L'ancien format de configuration à compte unique (illustré ci-dessus) reste entièrement pris en charge pour une compatibilité ascendante.
 
 **Exemple de nom d'entité:**
@@ -532,6 +561,16 @@ ou pour changer certains paramètres des appareils. Ces services personnalisés 
 - neviweb130.set_air_floor_mode, pour basculer entre le capteur de température du sol ou le capteur de température ambiante pour
   contrôler la température ambiante.
 - neviweb130.set_floor_air_limit, pour régler la température limite d'air maximale du thermostat de sol.
+- neviweb130.set_floor_setpoint, pour régler la puissance du plancher en % utilisée en mode régulateur, de 0 à 80 %
+  par pas de 5 %, pour le DITRA-HEAT-E-RS1.
+- neviweb130.set_floor_setpoint_max, pour régler la puissance maximale du plancher en mode régulateur, de 0 à 80 %
+  par pas de 5 %, pour le DITRA-HEAT-E-RS1.
+- neviweb130.set_floor_setpoint_min, pour régler la puissance minimale du plancher en mode régulateur, de 0 à 80 %
+  par pas de 5 %, pour le DITRA-HEAT-E-RS1.
+- neviweb130.set_floor_offset, pour régler le décalage de la sonde de plancher, de -10 à 10 °C par pas de 0,5 °C,
+  pour le DITRA-HEAT-E-RS1.
+- neviweb130.set_floor_timeout, pour régler la durée du mode régulateur, en minutes : 0 = désactivé, ou de 60 à 1380
+  par pas de 60 minutes, pour le DITRA-HEAT-E-RS1.
 - neviweb130.set_phase_control, pour définir le mode de contrôle de phase du gradateur DM2550ZB (inversé ou avant).
 - neviweb130.set_hvac_dr_options, pour définir ou réinitialiser l'option de période de pointe (DR) dans Neviweb pour les thermostats.
 - neviweb130.set_hvac_dr_setpoint, pour régler la réduction du point de consigne du thermostat pendant la période DR, 100 à -100 (°C*10). 0 sert  
@@ -619,6 +658,8 @@ période de pointe est à venir et comment il est géré :
     où le thermostat s'allumera automatiquement pour la protection contre le gel.
   - **eco_power_absolute** : réglé sur « off » en fonctionnement normal, utilisé pour limiter le niveau `pi_heating_demand` entre 1 et 
     100% en période de pointe.
+  - **eco_onOff** : réglé sur « off » en fonctionnement normal, retourné par les thermostats Wi-Fi. Utilisation en
+    période de pointe inconnue.
   - **eco_setpoint_status** : réglé sur « off » pendant le fonctionnement normal, allumez « on » si le point de consigne de l'appareil est modifié par 
     Eco-Sinopé.
   - **eco_setpoint_delta** : mis à 0 en fonctionnement normal, modifié à des valeurs comprises entre -10 et +10 en période de pointe. 

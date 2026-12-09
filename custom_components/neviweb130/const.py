@@ -49,6 +49,7 @@ Ouvrir l'entité, cliquez sur la molette de configuration → ⚙️ puis désac
 """
 
 CONF_ACCOUNTS = "accounts"
+CONF_CLOUD = "cloud"
 CONF_HOMEKIT_MODE = "homekit_mode"
 CONF_IGNORE_MIWI = "ignore_miwi"
 CONF_LOCATION = "location"
@@ -61,6 +62,12 @@ CONF_NOTIFY = "notify"
 CONF_PREFIX = "prefix"
 CONF_SAFE_MODE = "safe_mode"
 CONF_STAT_INTERVAL = "stat_interval"
+
+# Neviweb clouds: value of the cloud option (also sent as login interface) -> API host
+CLOUD_HOSTS = {
+    "neviweb": "https://neviweb.com",
+    "schluter": "https://schluterditraheat.com",
+}
 
 ATTR_ACCESSORY_TYPE = "accessoryType"
 ATTR_ACTIVE = "active"
@@ -238,6 +245,11 @@ ATTR_POWER_SUPPLY = "backupPowerSupply"
 ATTR_PUMP_PROTEC = "pumpProtection"  # status on/off, duration, frequency
 ATTR_PUMP_PROTEC_DURATION = "pumpProtectDuration"  # status on/off, value
 ATTR_PUMP_PROTEC_PERIOD = "pumpProtectPeriod"  # status on/off, value
+ATTR_PWM_FLOOR_SENSOR_OFFSET = "floorSensorOffset"
+ATTR_PWM_FLOOR_SETPOINT = "floorSetpointPwm"
+ATTR_PWM_FLOOR_SETPOINT_MAX = "floorSetpointPwmMax"
+ATTR_PWM_FLOOR_SETPOINT_MIN = "floorSetpointPwmMin"
+ATTR_PWM_SETPOINT_TIMEOUT = "floorSetpointPwmTimeout"
 ATTR_RED = "red"
 ATTR_REFUEL = "alertRefuel"
 ATTR_REL_HUMIDITY = "relativeHumidity"
@@ -304,6 +316,8 @@ MODE_AUTO = "auto"
 MODE_AUTO_BYPASS = "autoBypass"
 MODE_AWAY = "away"
 MODE_EM_HEAT = "emergencyHeat"
+# Schluter DITRA-HEAT-E-RS1 setpointMode shown as "Frost safe" in the Schluter app
+MODE_FROST_PROTEC = "frostProtection"
 MODE_HOME = "home"
 MODE_MANUAL = "manual"
 MODE_OFF = "off"
@@ -341,6 +355,11 @@ SERVICE_SET_FAN_SPEED = "set_fan_speed"
 SERVICE_SET_FLOOR_AIR_LIMIT = "set_floor_air_limit"
 SERVICE_SET_FLOOR_LIMIT_HIGH = "set_floor_limit_high"
 SERVICE_SET_FLOOR_LIMIT_LOW = "set_floor_limit_low"
+SERVICE_SET_FLOOR_OFFSET = "set_floor_offset"
+SERVICE_SET_FLOOR_SETPOINT = "set_floor_setpoint"
+SERVICE_SET_FLOOR_SETPOINT_MAX = "set_floor_setpoint_max"
+SERVICE_SET_FLOOR_SETPOINT_MIN = "set_floor_setpoint_min"
+SERVICE_SET_FLOOR_TIMEOUT = "set_floor_timeout"
 SERVICE_SET_FLOW_ALARM_DISABLE_TIMER = "set_flow_alarm_disable_timer"
 SERVICE_SET_FLOW_METER_DELAY = "set_flow_meter_delay"
 SERVICE_SET_FLOW_METER_MODEL = "set_flow_meter_model"
@@ -438,6 +457,7 @@ HAVE_BEDROOM_BACKLIGHT: set[int] = {
     354,
     738,
     739,
+    740,
     742,
     1510,
     1512,
