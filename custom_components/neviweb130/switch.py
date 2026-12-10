@@ -817,8 +817,8 @@ class Neviweb130Switch(SwitchEntity):
         self._input_name_1 = "Not set"
         self._input_name_2 = "Not set"
         self._keypad = None
-        self._mark: float | int = 0
-        self._marker: float | int | None = None
+        self._mark: str | float | None = None
+        self._marker: str | float | None = None
         self._month_kwh: float = 0.0
         self._monthly_kwh_count: float | None = None
         self._onoff = None
@@ -1198,7 +1198,7 @@ class Neviweb130Switch(SwitchEntity):
                         name=self._name,
                     )
                 )
-            self._mark = self._marker if self._marker is not None else 0
+            self._mark = self._marker
             self._energy_stat_time = time.time()
         if self._energy_stat_time == 0:
             self._energy_stat_time = start
