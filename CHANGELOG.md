@@ -33,6 +33,7 @@ All modification for this custom_component will be added in this file.
 - Add eco_onOff to the Eco Sinope thermostat attributes in readme.md and readme_fr.md.
 - Updated startup message with additional instruction, French and English.
 - Update readme.md for Marketplace as replacement of HACS, French and English.
+- Improve the statistics sections of the readme.md and readme_fr.md doc (EN/FR).
 
 ## [v4.3.4] - 2026-11-13
 ### Added
