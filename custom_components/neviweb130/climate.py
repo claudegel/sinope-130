@@ -3435,12 +3435,13 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
 
         if raw_code == 0:
             if self._active_errors:
-                await async_notify_once_or_update(
-                    self.hass,
-                    f"All errors resolved for device {self._name}, ID: {self._id}, Sku: {self._sku}",
-                    title=f"Neviweb130 integration {VERSION}",
-                    notification_id="neviweb130_error_resolved",
-                )
+                if self._notify == "notification" or self._notify == "both":
+                    await async_notify_once_or_update(
+                        self.hass,
+                        f"All errors resolved for device {self._name}, ID: {self._id}, Sku: {self._sku}",
+                        title=f"Neviweb130 integration {VERSION}",
+                        notification_id="neviweb130_error_resolved",
+                    )
                 _LOGGER.info("All errors resolved: %s", self._active_errors)
                 self._active_errors.clear()
             return
@@ -3460,12 +3461,13 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
                 id=self._id,
                 sku=self._sku,
             )
-            await async_notify_critical(
-                self.hass,
-                msg,
-                title=f"Neviweb130 integration {VERSION}",
-                notification_id="neviweb130_error_code",
-            )
+            if self._notify == "notification" or self._notify == "both":
+                await async_notify_critical(
+                    self.hass,
+                    msg,
+                    title=f"Neviweb130 integration {VERSION}",
+                    notification_id="neviweb130_error_code",
+                )
             self._active_errors.add(raw_code)
 
         # Save last error code
