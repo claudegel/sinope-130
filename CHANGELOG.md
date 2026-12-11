@@ -2,7 +2,7 @@
 
 All modification for this custom_component will be added in this file.
 
-## [v4.3.5] - 2026-12-__
+## [v4.3.5] - 2026-12-11
 ### Added
 - Add Non-blocking startup: don't gate HA boot on the initial Neviweb devices polling.
 - Add energy statistic for TH1133CR and TH1134CR.
@@ -25,6 +25,8 @@ All modification for this custom_component will be added in this file.
 - Use get method for config2ndDisplay in Wi-Fi floor thermostat update; the DITRA-HEAT-E-RS1 does not report it.
 - Fix stats counters to avoid overlap on rebuild.
 - Refactor second display logic to include display conversion.
+- Set minimum HA version to 2026.11.0 to prevent update for older version that break neviweb130.
+- Switch disconnected sensor error for TH6xxxWF to follow NOTIFY parameter.
 
 ### Doc
 - Add `cloud` option and DITRA-HEAT-E-RS1 to readme.md and readme_fr.md.
