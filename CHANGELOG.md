@@ -15,6 +15,8 @@ All modification for this custom_component will be added in this file.
   set_floor_timeout for the DITRA-HEAT-E-RS1.
 - Add frost_protection preset for the DITRA-HEAT-E-RS1 (setpointMode frostProtection).
 - Add eco_onOff (drStatus onOff) to all Wi-Fi floor thermostats.
+- Add many error message translations.
+- Add stats for TH1133CR, TH1134CR, TH1133WF and TH1134WF.
 
 ### Fix
 - Fix hvac_action for Wi-Fi device slow to report heating demand.
@@ -22,12 +24,15 @@ All modification for this custom_component will be added in this file.
 - Prevent disabled device from blocking neviweb130 startup.
 - Use get method for config2ndDisplay in Wi-Fi floor thermostat update; the DITRA-HEAT-E-RS1 does not report it.
 - Fix stats counters to avoid overlap on rebuild.
+- Refactor second display logic to include display conversion.
 
 ### Doc
 - Add `cloud` option and DITRA-HEAT-E-RS1 to readme.md and readme_fr.md.
 - Add DITRA-HEAT-E-RS1 attributes to readme.md and readme_fr.md.
 - Add DITRA-HEAT-E-RS1 services and frost_protection preset to readme.md and readme_fr.md.
 - Add eco_onOff to the Eco Sinope thermostat attributes in readme.md and readme_fr.md.
+- Updated startup message with additional instruction, French and English.
+- Update readme.md for Marketplace as replacement of HACS, French and English.
 
 ## [v4.3.4] - 2026-11-13
 ### Added
