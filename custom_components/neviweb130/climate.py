@@ -3588,16 +3588,17 @@ class Neviweb130Thermostat(ClimateEntity):
 
         if raw_code == 0:
             if self._active_errors:
-                self.notify_ha(
-                    translated_or_default(
-                        self.hass,
-                        "error_resolved",
-                        f"All errors resolved for device {self._name}, ID: {self._id}, Sku: {self._sku}",
-                        name=self._name,
-                        id=self._id,
-                        sku=self._sku,
+                if NOTIFY == "notification" or NOTIFY == "both":
+                    self.notify_ha(
+                        translated_or_default(
+                            self.hass,
+                            "error_resolved",
+                            f"All errors resolved for device {self._name}, ID: {self._id}, Sku: {self._sku}",
+                            name=self._name,
+                            id=self._id,
+                            sku=self._sku,
+                        )
                     )
-                )
                 _LOGGER.info("All errors resolved: %s", self._active_errors)
                 self._active_errors.clear()
             return
@@ -3608,18 +3609,19 @@ class Neviweb130Thermostat(ClimateEntity):
             error_message = error_messages.get(raw_code, "Unknown error")
 
             # Send notification
-            self.notify_ha(
-                translated_or_default(
-                    self.hass,
-                    "error_code",
-                    f"Error code detected for {self._name}, {self._id} ({self._sku}), {error_message}",
-                    code=raw_code,
-                    message="(" + error_message + ")",
-                    name=self._name,
-                    id=self._id,
-                    sku=self._sku,
+            if NOTIFY == "notification" or NOTIFY == "both":
+                self.notify_ha(
+                    translated_or_default(
+                        self.hass,
+                        "error_code",
+                        f"Error code detected for {self._name}, {self._id} ({self._sku}), {error_message}",
+                        code=raw_code,
+                        message="(" + error_message + ")",
+                        name=self._name,
+                        id=self._id,
+                        sku=self._sku,
+                    )
                 )
-            )
             _LOGGER.warning(
                 translated_or_default(
                     self.hass,
