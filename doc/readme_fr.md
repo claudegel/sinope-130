@@ -32,9 +32,9 @@ Signaler un problème ou proposer une amélioration : [Créer une issue](https:/
 - [Services / Actions](#services-personnalises-actions)
 - [Journalisation](#journalisation-pour-le-debogage)
 - [Éco-Sinopé](#capter-le-signal-eco-sinope-de-neviweb-pour-les-periodes-de-pointe)
-- [Statistiques d'énergie](#statistiques-pour-lenergie)
+- [Statistiques d'énergie](#statistiques-pour-lénergie)
 - [Localisation (language)](#localisation)
-- [Statistiques de débit](#statistique-pour-le-capteur-de-debit-sedna)
+- [Statistiques de débit](#statistique-pour-le-capteur-de-débit-sedna)
 - [Dépannage](#depannage)
 - [Personnalisation](#personnalisation)
 - [Réinitialisation](#reinitialisation-materielle-de-lappareil)
@@ -688,23 +688,38 @@ période de pointe est à venir et comment il est géré :
 Il est alors possible de réaliser une automatisation pour préparer tous les appareils HA pour la période de pointe en suivant le changement
 de l'attribut eco_status de «off» à «on».
 
-## Statistiques pour l'energie
-Sept attributs sont ajoutés pour suivre la consommation d'énergie des appareils :
-- total_kwh_count : nombre total de consommation d'énergie à ce jour (somme de toutes les données mensuelles renvoyées par Neviweb, soit au plus les 24 derniers mois).
-- hourly_kwh_count : nombre total d'utilisation horaire pour la journée UTC en cours (remise à zéro à 00 h 00 UTC).
-- daily_kwh_count : nombre total d'utilisation quotidiennement pour le mois UTC en cours.
-- Monthly_kwh_count : nombre total d'utilisation mensuellement pour l'année UTC en cours (remise à zéro le 1er janvier à 00 h 00 UTC).
-- hourly_kwh : kWh utilisé pour la dernière heure.
-- daily_kwh : kWh utilisé le dernier jour.
-- Monthly_kwh : kWh consommé le mois dernier.
+## Statistiques pour l'énergie
+Neviweb renvoie les données d'énergie sous forme de trois listes de **périodes UTC** : les ~46 dernières heures, les
+31 derniers jours et jusqu'aux 24 derniers mois. Chaque enregistrement contient l'énergie consommée jusqu'ici pendant
+cette période ; les derniers enregistrements quotidien et mensuel correspondent au jour et au mois en cours (non
+terminés). À partir de ces listes, l'intégration ajoute les attributs suivants (en kWh) :
 
-Ils sont récupérés sur Neviweb toutes les 30 minutes. La première interrogation démarre 5 minutes après le redémarrage de HA. Neviweb a deux 
-heures de retard pour publier ses données. Vos données seront dephasées de 2 heures.
+| Attribut | Signification |
+|---|---|
+| `hourly_kwh_count` | Énergie consommée pendant la journée UTC en cours. Remise à zéro à 00 h 00 UTC (19 h ou 20 h, heure de l'Est). |
+| `daily_kwh_count` | Énergie consommée pendant le mois UTC en cours. Remise à zéro le 1er à 00 h 00 UTC. |
+| `monthly_kwh_count` | Énergie consommée pendant l'année UTC en cours. Remise à zéro le 1er janvier à 00 h 00 UTC. |
+| `total_kwh_count` | Somme de toutes les données mensuelles renvoyées par Neviweb, soit au plus les 24 derniers mois. |
+| `hourly_kwh` | Énergie de la dernière heure publiée par Neviweb. |
+| `daily_kwh` | Énergie de la journée UTC en cours jusqu'ici (dernière donnée quotidienne). |
+| `monthly_kwh` | Énergie du mois UTC en cours jusqu'ici (dernière donnée mensuelle). |
+| `last_energy_stat_update` | Début (UTC) du dernier enregistrement horaire. |
+
+À savoir :
+- Les statistiques sont récupérées sur Neviweb environ toutes les 30 minutes ; la première interrogation démarre
+  environ 5 minutes après le redémarrage de HA. D'ici là, les attributs ci-dessus sont vides (`None`).
+- Neviweb publie ses données avec un retard de 2 à 3 heures. L'attribut `last_energy_stat_update` indique l'heure
+  couverte par les données.
+- Toutes les périodes sont en UTC, car les données quotidiennes et mensuelles de Neviweb sont des jours et des mois
+  UTC ; elles ne peuvent pas être converties en jours locaux.
+- Appareils ayant plus de 24 mois de données : `total_kwh_count` diminue chaque mois lorsque le mois le plus ancien
+  sort de la fenêtre de Neviweb.
 
 ### Suivez la consommation d'énergie dans le tableau de bord HA Energy
-Lorsque les attributs énergétiques sont disponibles, il est possible de suivre la consommation d'énergie des appareils individuels dans  
-le tableau de bord énergétique de Home Assistant en créant un [Template sensor](https://www.home-assistant.io/integrations/template/) dans configuration.yaml :
-
+Pour ajouter un appareil au tableau de bord Énergie de Home Assistant, créez un [Template sensor](https://www.home-assistant.io/integrations/template/)
+dans configuration.yaml. Utilisez l'un des attributs `*_count` avec `state_class: total_increasing` ; leurs remises à
+zéro sont gérées par Home Assistant. La ligne `availability` rend le capteur indisponible jusqu'au premier sondage,
+afin qu'un redémarrage ne compte pas toute la valeur une seconde fois.
 ```yaml
 template:
   - sensor:
@@ -718,20 +733,12 @@ template:
         state: >-
           {{ state_attr("climate.neviweb130_th1124zb_basement","hourly_kwh_count") }}
 ```
-or:
-```yaml
-template:
-  - sensor:
-      - name: "Basement energy usage"
-        unique_id: sensor.basement_energy_usage
-        unit_of_measurement: "kWh"
-        device_class: energy
-        state_class: total
-        availability: >-
-          {{ state_attr("climate.neviweb130_th1124zb_basement","hourly_kwh") is not none }}
-        state: >-
-          {{ state_attr("climate.neviweb130_th1124zb_basement","hourly_kwh") }}
-```
+`hourly_kwh_count` est recommandé. `total_kwh_count` fonctionne aussi, mais pour les appareils ayant plus de 24 mois de
+données, sa baisse mensuelle est comptée par Home Assistant comme une remise à zéro. N'utilisez pas `hourly_kwh`,
+`daily_kwh` ou `monthly_kwh` ici : ils montent et descendent, ce que le tableau de bord Énergie ne peut pas utiliser.
+
+En raison du retard de Neviweb, le tableau de bord Énergie enregistre la consommation au moment du sondage : les
+valeurs horaires apparaissent avec 2 à 3 heures de retard. Les totaux quotidiens sont exacts.
 
 ## Localisation
 Neviweb130 est désormais traduit en français pour les messages d'erreurs et de notifications. La traduction se fait 
@@ -742,23 +749,24 @@ en charge. N'importe quelle langue peut être ajoutée en traduisant le fichier 
 Si vous modifiez les fichiers de traduction, vous devrez non seulement recharger HA, mais aussi redémarrer le serveur 
 HA pour forcer HA à recharger correctement les traductions.
 
-## Statistique pour le capteur de debit Sedna
-Sept attributs sont ajoutés pour suivre la consommation d'eau de la valve Sedna. Ils sont affichés en m³ (mètre cube), ce qui correspond aux 
-data que le module énergie recherche :
-- total_flow_count : nombre total de litres d'eau utilisés à ce jour (somme de toutes les données mensuelles renvoyées par Neviweb, soit au plus les 24 derniers mois).
-- hour_flow_count : nombre total de litres d'eau consommés par heure pour la journée UTC en cours (remise à zéro à 00 h 00 UTC).
-- daily_flow_count : nombre total de litres d'eau consommés quotidiennement pour le mois UTC en cours.
-- Monthly_flow_count : nombre total de litres d'eau consommés mensuellement pour l'année UTC en cours (remise à zéro le 1er janvier à 00 h 00 UTC).
-- hour_flow : litres d'eau utilisés pour la dernière heure.
-- daily_flow : litres d'eau utilisés le dernier jour.
-- Monthly_flow : litres d'eau utilisés le mois dernier.
+## Statistique pour le capteur de débit Sedna
+Les mêmes statistiques sont disponibles pour le débitmètre de la valve Sedna, en m³ (mètres cubes), l'unité attendue
+par le tableau de bord Énergie. Les périodes, l'interrogation, le retard et les limites sont les mêmes que pour
+l'énergie ci-dessus.
 
-Ils sont récupérés sur Neviweb toutes les 30 minutes. La première interrogation démarre 5 minutes après le redémarrage de HA. Neviweb a deux 
-heures de retard pour publier ses données. Vos données seront dephasées de 2 heures.
+| Attribut | Signification |
+|---|---|
+| `hourly_flow_count` | Eau consommée pendant la journée UTC en cours. Remise à zéro à 00 h 00 UTC. |
+| `daily_flow_count` | Eau consommée pendant le mois UTC en cours. Remise à zéro le 1er à 00 h 00 UTC. |
+| `monthly_flow_count` | Eau consommée pendant l'année UTC en cours. Remise à zéro le 1er janvier à 00 h 00 UTC. |
+| `total_flow_count` | Somme de toutes les données mensuelles renvoyées par Neviweb, soit au plus les 24 derniers mois. |
+| `hourly_flow` | Eau consommée pendant la dernière heure publiée par Neviweb. |
+| `daily_flow` | Eau consommée pendant la journée UTC en cours jusqu'ici. |
+| `monthly_flow` | Eau consommée pendant le mois UTC en cours jusqu'ici. |
+| `last_flow_stat_update` | Début (UTC) du dernier enregistrement horaire. |
 
 ### Suivez la consommation d'eau dans le tableau de bord HA Energy
-Lorsque les attributs de débit sont disponibles, il est possible de suivre la consommation d'eau de la vanne Sedna dans Home Assistant Energy. 
-tableau de bord en créant un [Capteur de modèle](https://www.home-assistant.io/integrations/template/) dans configuration.yaml :
+Créez un [Template sensor](https://www.home-assistant.io/integrations/template/) dans configuration.yaml :
 ```yaml
 template:
   - sensor:
@@ -772,20 +780,7 @@ template:
         state: >-
           {{ state_attr("valve.neviweb130_valve_water_valve","hourly_flow_count") }}
 ```
-or:
-```yaml
-template:
-  - sensor:
-      - name: "Sedna Water Flow"
-        unique_id: sensor.sedna_water_flow
-        unit_of_measurement: "m³"
-        device_class: water
-        state_class: total
-        availability: >-
-          {{ state_attr("valve.neviweb130_valve_water_valve","hourly_flow") is not none }}
-        state: >-
-          {{ state_attr("valve.neviweb130_valve_water_valve","hourly_flow") }}
-```
+Comme pour l'énergie, utilisez un attribut `*_flow_count`, et non `hourly_flow`, `daily_flow` ou `monthly_flow`.
 
 ## Depannage
 si vous voyez votre appareil dans le journal, mais qu'il n'apparaît pas dans la liste des entités, vous devez ajouter le numéro de modèle de l'appareil dans le 
