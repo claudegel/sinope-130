@@ -588,7 +588,7 @@ class Neviweb130Valve(ValveEntity):
         self._battery_alert = 0
         self._battery_status = None
         self._battery_voltage = 0
-        self._daily_kwh_count: float = 0.0
+        self._daily_kwh_count: float | None = None
         self._energy_stat_time = time.time() - 1500
         self._flowmeter_alarm_length = 0
         self._flowmeter_alert_delay = 0
@@ -599,11 +599,11 @@ class Neviweb130Valve(ValveEntity):
         self._flowmeter_threshold = 1
         self._flowmeter_timer = 0
         self._hour_kwh: float = 0.0
-        self._hourly_kwh_count: float = 0.0
+        self._hourly_kwh_count: float | None = None
         self._mark: str | float | None = None
         self._marker: str | float | None = None
         self._month_kwh: float = 0.0
-        self._monthly_kwh_count: float = 0.0
+        self._monthly_kwh_count: float | None = None
         self._onoff = None
         self._power_supply = None
         self._reports_position = False
@@ -611,7 +611,7 @@ class Neviweb130Valve(ValveEntity):
         self._snooze = 0.0
         self._temp_alert = None
         self._today_kwh: float = 0.0
-        self._total_kwh_count: float = 0.0
+        self._total_kwh_count: float | None = None
         self._valve_status: str | None = None
         self._water_leak_status: str | None = None
 
@@ -946,12 +946,18 @@ class Neviweb130Valve(ValveEntity):
                 _LOGGER.debug("%s device_monthly_stats = %s", self._name, device_monthly_stats)
                 if device_monthly_stats is not None and len(device_monthly_stats) > 1:
                     n = len(device_monthly_stats)
+                    total_kwh_count = 0.0
                     monthly_kwh_count = 0.0
                     k = 0
                     while k < n:
-                        monthly_kwh_count += safe_number(device_monthly_stats[k]["period"]) / divisor
+                        month_kwh = safe_number(device_monthly_stats[k]["period"]) / divisor
+                        total_kwh_count += month_kwh
+                        dt = dt_util.parse_datetime(device_monthly_stats[k]["date"])
+                        if dt and dt_util.as_utc(dt).year == today.year:
+                            monthly_kwh_count += month_kwh
                         k += 1
                     self._monthly_kwh_count = round(monthly_kwh_count, 2)
+                    self._total_kwh_count = round(total_kwh_count, 2)
                     self._month_kwh = round(safe_number(device_monthly_stats[n - 1]["period"]), 2) / divisor
                     dt_month = dt_util.parse_datetime(device_monthly_stats[n - 1]["date"])
                     if dt_month is not None:
@@ -1028,19 +1034,7 @@ class Neviweb130Valve(ValveEntity):
                             name=self._name,
                         )
                     )
-                if self._total_kwh_count == 0.0:
-                    self._total_kwh_count = round(
-                        self._monthly_kwh_count + self._daily_kwh_count + self._hourly_kwh_count,
-                        3,
-                    )
-                    # async_add_data(self._id, self._total_kwh_count, self._marker)
-                    # self.async_write_ha_state()
-                    self._mark = self._marker
-                else:
-                    if self._marker != self._mark:
-                        self._total_kwh_count += round(self._hour_kwh, 3)
-                        # save_data(self._id, self._total_kwh_count, self._marker)
-                        self._mark = self._marker
+                self._mark = self._marker
                 self._energy_stat_time = time.time()
             if self._energy_stat_time == 0:
                 self._energy_stat_time = start

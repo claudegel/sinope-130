@@ -673,10 +673,10 @@ attribute change from «off» to «on».
 
 ## Energy statistic
 Seven attributes are added to track energy usage for devices:
-- total_kwh_count: total count of energy usage to date.
+- total_kwh_count: total count of energy usage to date (sum of all monthly records returned by Neviweb, i.e. up to the last 24 months).
 - hourly_kwh_count:  total count for hourly usage for the current UTC day (resets at 00:00 UTC).
 - daily_kwh_count: total count for daily usage for the current UTC month.
-- monthly_kwh_count: total count for monthly usage for current year.
+- monthly_kwh_count: total count for monthly usage for the current UTC year (resets on January 1 at 00:00 UTC).
 - hourly_kwh: kwh used for last hour.
 - daily_kwh: kwh used for last day.
 - monthly_kwh: kwh used for last month.
@@ -695,6 +695,8 @@ template:
         unit_of_measurement: "kWh"
         device_class: energy
         state_class: total_increasing
+        availability: >-
+          {{ state_attr("climate.neviweb130_th1124zb_basement","hourly_kwh_count") is not none }}
         state: >-
           {{ state_attr("climate.neviweb130_th1124zb_basement","hourly_kwh_count") }}
 ```
@@ -707,6 +709,8 @@ template:
         unit_of_measurement: "kWh"
         device_class: energy
         state_class: total
+        availability: >-
+          {{ state_attr("climate.neviweb130_th1124zb_basement","hourly_kwh") is not none }}
         state: >-
           {{ state_attr("climate.neviweb130_th1124zb_basement","hourly_kwh") }}
 ```
@@ -722,10 +726,10 @@ translations properly.
 ## Statistic for Sedna flow meeter
 Seven attributes are added to track water usage for Sedna valve. They are shown as m³ (cubic meeter) which is what 
 energy module is looking for:
-- total_flow_count: total count of water liters usage to date.
+- total_flow_count: total count of water liters usage to date (sum of all monthly records returned by Neviweb, i.e. up to the last 24 months).
 - hourly_flow_count:  total count of hourly water liters usage for the current UTC day (resets at 00:00 UTC).
 - daily_flow_count: total count of daily water liters usage for the current UTC month.
-- monthly_flow_count: total count of monthly water liters usage for current year.
+- monthly_flow_count: total count of monthly water liters usage for the current UTC year (resets on January 1 at 00:00 UTC).
 - hourly_flow: water liters used for last hour.
 - daily_flow: water liters used for last day.
 - monthly_flow: water liters used for last month.
@@ -744,6 +748,8 @@ template:
         unit_of_measurement: "m³"
         device_class: water
         state_class: total_increasing
+        availability: >-
+          {{ state_attr("valve.neviweb130_valve_water_valve","hourly_flow_count") is not none }}
         state: >-
           {{ state_attr("valve.neviweb130_valve_water_valve","hourly_flow_count") }}
 ```
@@ -756,6 +762,8 @@ template:
         unit_of_measurement: "m³"
         device_class: water
         state_class: total
+        availability: >-
+          {{ state_attr("valve.neviweb130_valve_water_valve","hourly_flow") is not none }}
         state: >-
           {{ state_attr("valve.neviweb130_valve_water_valve","hourly_flow") }}
 ```
