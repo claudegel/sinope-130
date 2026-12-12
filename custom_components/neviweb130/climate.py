@@ -4884,9 +4884,9 @@ class Neviweb130WifiThermostat(Neviweb130Thermostat):
                     wattage = device_data.get(ATTR_WIFI_WATTAGE, {})
                     self._wattage = wattage.get("value", self._wattage)
                     self._cycle_length = device_data.get(ATTR_CYCLE_LENGTH, self._cycle_length)
-                    room_temp_display = device_data.get(ATTR_ROOM_TEMP_DISPLAY, {})
-                    self._temp_display_status = room_temp_display.get("status", self._temp_display_status)
-                    self._temp_display_value = room_temp_display.get("value", self._temp_display_value)
+                    room_display = device_data.get(ATTR_ROOM_TEMP_DISPLAY, {})
+                    self._temp_display_value = room_display.get("value", self._temp_display_value)
+                    self._temp_display_status = room_display.get("status", self._temp_display_status)
                 elif device_data["errorCode"] == "ReadTimeout":
                     _LOGGER.warning(
                         "A timeout occur during data update. Device %s do not respond. Check your network... (%s)",
@@ -4967,6 +4967,7 @@ class Neviweb130WifiThermostat(Neviweb130Thermostat):
                 "neviweb_occupancy_mode": self._occupancy_mode,
                 "wattage": self._wattage,
                 "occupancy": self._occupancy,
+                "temp_display_value": self._temp_display_value,
                 "temp_display_status": self._temp_display_status,
                 "temp_display_error": self._room_temp_error,
                 "source_type": self._heat_source_type,
@@ -4978,7 +4979,6 @@ class Neviweb130WifiThermostat(Neviweb130Thermostat):
                 "heat_level": self._heat_level,
                 "pi_heating_demand": self._heat_level,
                 "icon_type": self.icon_type,
-                "temp_display_value": self._temp_display_value,
                 "second_display": self._display2,
                 "keypad": lock_to_ha(self._keypad),
                 "backlight": self._backlight,
@@ -5124,9 +5124,9 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
                     self._target_temp_away = device_data[ATTR_ROOM_SETPOINT_AWAY]
                     self._load1 = device_data[ATTR_OUTPUT1]
                     self._cycle_length = device_data.get(ATTR_CYCLE_LENGTH, self._cycle_length)
-                    temp_display = device_data.get(ATTR_ROOM_TEMP_DISPLAY, {})
-                    self._temp_display_status = temp_display.get("status", self._temp_display_status)
-                    self._temp_display_value = temp_display.get("value", self._temp_display_value)
+                    room_display = device_data.get(ATTR_ROOM_TEMP_DISPLAY, {})
+                    self._temp_display_value = room_display.get("value", self._temp_display_value)
+                    self._temp_display_status = room_display.get("status", self._temp_display_status)
                     self._interlock_id = device_data.get(ATTR_INTERLOCK_ID, self._interlock_id)
                     self._interlock_partner = device_data.get(ATTR_INTERLOCK_PARTNER, self._interlock_partner)
                     self._interlock_hc_mode = device_data.get(ATTR_INTERLOCK_HC_MODE, self._interlock_hc_mode)
@@ -5209,6 +5209,7 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
             {
                 "neviweb_occupancy_mode": self._occupancy_mode,
                 "occupancy": self._occupancy,
+                "temp_display_value": self._temp_display_value,
                 "temp_display_status": self._temp_display_status,
                 "temp_display_error": self._room_temp_error,
                 "source_type": self._heat_source_type,
@@ -5220,7 +5221,6 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
                 "heat_level": self._heat_level,
                 "pi_heating_demand": self._heat_level,
                 "icon_type": self.icon_type,
-                "temp_display_value": self._temp_display_value,
                 "keypad": lock_to_ha(self._keypad),
                 "backlight": self._backlight,
                 "temperature_format": self._temperature_format,
@@ -5363,8 +5363,8 @@ class Neviweb130ColorWifiThermostat(Neviweb130Thermostat):
                     self._load1 = device_data[ATTR_OUTPUT1]
                     self._language = device_data[ATTR_LANGUAGE]
                     room_display = device_data.get(ATTR_ROOM_TEMP_DISPLAY, {})
-                    self._temp_display_status = room_display.get("status", self._temp_display_status)
                     self._temp_display_value = room_display.get("value", self._temp_display_value)
+                    self._temp_display_status = room_display.get("status", self._temp_display_status)
 
                 elif device_data["errorCode"] == "ReadTimeout":
                     _LOGGER.warning(
@@ -5444,6 +5444,7 @@ class Neviweb130ColorWifiThermostat(Neviweb130Thermostat):
             {
                 "neviweb_occupancy_mode": self._occupancy_mode,
                 "occupancy": self._occupancy,
+                "temp_display_value": self._temp_display_value,
                 "temp_display_status": self._temp_display_status,
                 "temp_display_error": self._room_temp_error,
                 "source_type": self._heat_source_type,
@@ -5454,7 +5455,6 @@ class Neviweb130ColorWifiThermostat(Neviweb130Thermostat):
                 "heat_level": self._heat_level,
                 "pi_heating_demand": self._heat_level,
                 "icon_type": self.icon_type,
-                "temp_display_value": self._temp_display_value,
                 "keypad": lock_to_ha(self._keypad),
                 "backlight": self._backlight,
                 "temperature_format": self._temperature_format,
@@ -5579,8 +5579,9 @@ class Neviweb130LowWifiThermostat(Neviweb130Thermostat):
                     self._max_temp = device_data[ATTR_ROOM_SETPOINT_MAX]
                     self._temperature_format = device_data[ATTR_TEMP]
                     self._time_format = device_data[ATTR_TIME_FORMAT]
-                    self._temp_display_value = device_data[ATTR_ROOM_TEMP_DISPLAY]["value"]
-                    self._temp_display_status = device_data[ATTR_ROOM_TEMP_DISPLAY]["status"]
+                    room_display = device_data.get(ATTR_ROOM_TEMP_DISPLAY, {})
+                    self._temp_display_value = room_display.get("value", self._temp_display_value)
+                    self._temp_display_status = room_display.get("status", self._temp_display_status)
                     self._display2 = neviweb_to_ha_display2(device_data[ATTR_DISPLAY2])
                     if ATTR_DRSETPOINT in device_data:
                         self._drsetpoint_status = device_data[ATTR_DRSETPOINT]["status"]
@@ -5708,6 +5709,8 @@ class Neviweb130LowWifiThermostat(Neviweb130Thermostat):
                 "neviweb_occupancy_mode": self._occupancy_mode,
                 "sensor_mode": self._floor_mode,
                 "floor_sensor_type": self._floor_sensor_type,
+                "temp_display_value": self._temp_display_value,
+                "temp_display_status": self._temp_display_status,
                 "temp_display_error": self._room_temp_error,
                 "load_watt": self._wattage,
                 "auxiliary_cycle_length": neviweb_to_ha(self._aux_cycle_length),
@@ -5723,8 +5726,6 @@ class Neviweb130LowWifiThermostat(Neviweb130Thermostat):
                 "floor_limit_low_status": self._floor_min_status,
                 "max_air_limit": self._floor_air_limit,
                 "max_air_limit_status": self._floor_air_limit_status,
-                "temp_display_status": self._temp_display_status,
-                "temp_display_value": self._temp_display_value,
                 "source_type": self._heat_source_type,
                 "early_start": self._early_start,
                 "setpoint_away": self._target_temp_away,
@@ -5797,6 +5798,7 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
         self._setpoint_mode_before_frost = MODE_AUTO
         self._room_temp_error = None
         self._target_temp_away = None
+        self._temp_display_status = None
 
     @override
     def update(self) -> None:
@@ -5946,6 +5948,9 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
                     self._floor_min_status = floor_min.get("status", self._floor_min_status)
                     self._gfci_alert = device_data[ATTR_GFCI_ALERT]
                     self._load2 = device_data[ATTR_FLOOR_OUTPUT2]
+                    room_display = device_data.get(ATTR_ROOM_TEMP_DISPLAY, {})
+                    self._temp_display_value = room_display.get("value", self._temp_display_value)
+                    self._temp_display_status = room_display.get("status", self._temp_display_status)
                     if self._device_model == 740:
                         self._pwm_floor_setpoint = device_data.get(ATTR_PWM_FLOOR_SETPOINT, self._pwm_floor_setpoint)
                         self._pwm_floor_setpoint_min = device_data.get(
@@ -6040,6 +6045,8 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
             {
                 "neviweb_occupancy_mode": self._occupancy_mode,
                 "gfci_status": self._gfci_status,
+                "temp_display_value": self._temp_display_value,
+                "temp_display_status": self._temp_display_status,
                 "temp_display_error": self._room_temp_error,
                 "sensor_mode": self._floor_mode,
                 "operation_mode": self._operation_mode,
@@ -6964,6 +6971,7 @@ class Neviweb130WifiHPThermostat(Neviweb130Thermostat):
         self._model = None
         self._room_temp_error = None
         self._sound_cap = None
+        self._temp_display_status = None
 
     @override
     def update(self) -> None:
@@ -7086,8 +7094,9 @@ class Neviweb130WifiHPThermostat(Neviweb130Thermostat):
                         if self._heat_cool == "cool"
                         else float(device_data[ATTR_ROOM_SETPOINT])
                     )
-                    self._temp_display_value = device_data[ATTR_ROOM_TEMP_DISPLAY]["value"]
-                    self._temp_display_status = device_data[ATTR_ROOM_TEMP_DISPLAY]["status"]
+                    room_display = device_data.get(ATTR_ROOM_TEMP_DISPLAY, {})
+                    self._temp_display_value = room_display.get("value", self._temp_display_value)
+                    self._temp_display_status = room_display.get("status", self._temp_display_status)
                     self._min_temp = device_data[ATTR_ROOM_SETPOINT_MIN]
                     self._cur_temp = max(self._cur_temp, self._min_temp)
                     self._max_temp = device_data[ATTR_ROOM_SETPOINT_MAX]
@@ -7482,8 +7491,8 @@ class Neviweb130WifiHPThermostat(Neviweb130Thermostat):
                 "setpoint_max": self._max_temp,
                 "setpoint_min": self._min_temp,
                 "temperature_format": self._temperature_format,
-                "temp_display_status": self._temp_display_status,
                 "temp_display_value": self._temp_display_value,
+                "temp_display_status": self._temp_display_status,
                 "temp_display_error": self._room_temp_error,
                 "keypad": lock_to_ha(self._keypad),
                 "fan_speed": self._fan_speed,
@@ -7801,9 +7810,9 @@ class Neviweb130HeatCoolThermostat(Neviweb130Thermostat):
                         self._drstatus_rel = device_data[ATTR_DRSTATUS]["powerRelative"]
                     self._fan_speed = device_data[ATTR_FAN_SPEED]
                     self._fan_filter_remain = device_data[ATTR_FAN_FILTER_REMAIN]
-                    room_temp_display = device_data.get(ATTR_ROOM_TEMP_DISPLAY, {})
-                    self._temp_display_status = room_temp_display.get("status", self._temp_display_status)
-                    self._temp_display_value = room_temp_display.get("value", self._temp_display_value)
+                    room_display = device_data.get(ATTR_ROOM_TEMP_DISPLAY, {})
+                    self._temp_display_value = room_display.get("value", self._temp_display_value)
+                    self._temp_display_status = room_display.get("status", self._temp_display_status)
                     self._language = device_data[ATTR_LANGUAGE]
                     self._occupancy = device_data.get(ATTR_OCCUPANCY, self._occupancy)
                     self._keypad = device_data[ATTR_WIFI_KEYPAD]
@@ -8630,8 +8639,8 @@ class Neviweb130HeatCoolThermostat(Neviweb130Thermostat):
                 "aux_heat_min_time_on": self._aux_heat_min_time_on,
                 "aux_heat_start_delay": self._aux_heat_start_delay,
                 "reversing_valve_polarity": self._reversing_valve_polarity,
-                "temp_display_status": self._temp_display_status,
                 "temp_display_value": self._temp_display_value,
+                "temp_display_status": self._temp_display_status,
                 "temp_display_error": self._room_temp_error,
                 "dual_status": self._dual_status,
                 "balance_point": self._balance_pt,
