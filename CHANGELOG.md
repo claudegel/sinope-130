@@ -2,6 +2,14 @@
 
 All modification for this custom_component will be added in this file.
 
+## [v4.3.6] - 2026-12-13
+### Added
+
+### Fix
+- Fix HP6000WF property that prevent device loading.
+
+### Doc
+
 ## [v4.3.5] - 2026-12-11
 ### Added
 - Add Non-blocking startup: don't gate HA boot on the initial Neviweb devices polling.
