@@ -57,6 +57,7 @@ from .const import (
     ATTR_FLOOR_MAX,
     ATTR_FLOOR_MIN,
     ATTR_FLOOR_MODE,
+    ATTR_FLOOR_OUTPUT1,
     ATTR_FLOOR_OUTPUT2,
     ATTR_FLOOR_SENSOR,
     ATTR_FLOW_ALARM1_LENGTH,
@@ -69,6 +70,7 @@ from .const import (
     ATTR_FUEL_ALERT,
     ATTR_FUEL_PERCENT_ALERT,
     ATTR_GAUGE_TYPE,
+    ATTR_GFCI_ALERT,
     ATTR_HEAT_COOL,
     ATTR_HEAT_INTERSTAGE_DELAY,
     ATTR_HEAT_INTERSTAGE_MIN_DELAY,
@@ -102,6 +104,7 @@ from .const import (
     ATTR_OCCUPANCY,
     ATTR_ONOFF,
     ATTR_ONOFF2,
+    ATTR_OUTPUT1,
     ATTR_OUTPUT_NAME_1,
     ATTR_OUTPUT_NAME_2,
     ATTR_PHASE_CONTROL,
@@ -1805,16 +1808,36 @@ class Neviweb130Client:
         _LOGGER.debug("led min intensity.data on = %s", data)
         return await self.async_set_device_attributes(device_id, data)
 
-    async def async_set_wattage(self, device_id: str, watt) -> bool:
+    async def async_set_wattage(self, device_id: str, watt: int) -> bool:
         """Set light and dimmer watt load."""
         data = {ATTR_LIGHT_WATTAGE: {"status": "on", "value": watt}}
-        _LOGGER.debug("wattage.data = %s", data)
+        _LOGGER.debug("light_wattage.data = %s", data)
         return await self.async_set_device_attributes(device_id, data)
 
-    async def async_set_auxiliary_load(self, device_id: str, status, load) -> bool:
-        """Set auxiliary output load in watt."""
+    async def async_set_auxiliary_load(self, device_id: str, status, load: int) -> bool:
+        """Set auxiliary output load in watt for floor and low voltage thermostats."""
+        if load == 0:
+            status = "off"
         data = {ATTR_FLOOR_OUTPUT2: {"status": status, "value": load}}
         _LOGGER.debug("auxiliary_load.data = %s", data)
+        return await self.async_set_device_attributes(device_id, data)
+
+    async def async_set_primary_load(self, load: int) -> bool:
+        """Set primary output load for devices that do not have hardware to measure it."""
+        data = {ATTR_OUTPUT1: load}
+        _LOGGER.debug("primary_load.data = %s", data)
+        return await self.async_set_device_attributes(device_id, data)
+
+    async def async_set_aux_config(self, conf: str) -> bool:
+        """Set auxiliary heat config, slave or off."""
+        data = {ATTR_FLOOR_AUX: conf}
+        _LOGGER.debug("auxiliary config = %s", data)
+        return await self.async_set_device_attributes(device_id, data)
+
+    async def async_set_gfci_alert(self, device_id: str, status: bool | None) -> bool:
+        """Set floor thermostat gfci alert on/off."""
+        data = {ATTR_GFCI_ALERT: status}
+        _LOGGER.debug("gfci alert.data = %s", data)
         return await self.async_set_device_attributes(device_id, data)
 
     async def async_set_valve_alert(self, device_id: str, batt: bool | None, ZB_valve: bool, mesh: bool) -> bool:
