@@ -14,7 +14,7 @@ ICON_URL = "/neviweb130/icons"
 ICON_DIR = str(_LOADER_PATH.parent / "icons")
 VERSION = f"{data['version']}"
 ISSUE_URL = f"{data['issue_tracker']}"
-REQUIRE = "2025.1.1"
+REQUIRE = "2026.11.0"
 DOC_URL = f"{data['documentation']}"
 
 STARTUP_MESSAGE = f"""
@@ -577,6 +577,7 @@ MODEL_ATTRIBUTES = {
         "number": [
             "max_temp",
             "min_temp",
+            "primary_load",
             "setpoint_away",
         ],
         "select": [
@@ -627,6 +628,7 @@ MODEL_ATTRIBUTES = {
         "number": [
             "max_temp",
             "min_temp",
+            "primary_load",
             "setpoint_away",
         ],
         "select": [
@@ -711,6 +713,7 @@ MODEL_ATTRIBUTES = {
         "sensor": [
             ATTR_RSSI,
             "daily_kwh_count",
+            "gfci_status",
             "hourly_kwh_count",
             "monthly_kwh_count",
             "native_current_temperature",
@@ -721,6 +724,7 @@ MODEL_ATTRIBUTES = {
             "weather_icon",
         ],
         "number": [
+            "auxiliary_load",
             "floor_setpoint_max",
             "floor_setpoint_min",
             "max_temp",
@@ -740,12 +744,17 @@ MODEL_ATTRIBUTES = {
             "is_heating",
         ],
         "button": [],
-        "switch": ["safe_mode"],
+        "switch": [
+            "aux_heat_config",
+            "gfci_alert",
+            "safe_mode",
+        ],
     },
     738: {  # TH1300WF 3600W, TH1310WF, TH1315WF, TH1325WF, SRM40, True Comfort, concerto connect FLP55
         "sensor": [
             ATTR_RSSI,
             "daily_kwh_count",
+            "gfci_status",
             "hourly_kwh_count",
             "monthly_kwh_count",
             "native_current_temperature",
@@ -756,6 +765,7 @@ MODEL_ATTRIBUTES = {
             "weather_icon",
         ],
         "number": [
+            "auxiliary_load",
             "floor_setpoint_max",
             "floor_setpoint_min",
             "max_temp",
@@ -777,7 +787,11 @@ MODEL_ATTRIBUTES = {
             "is_heating",
         ],
         "button": [],
-        "switch": ["safe_mode"],
+        "switch": [
+            "aux_heat_config",
+            "gfci_alert",
+            "safe_mode",
+        ],
     },
     739: {  # TH1400WF low voltage
         "sensor": [
@@ -793,6 +807,7 @@ MODEL_ATTRIBUTES = {
             "weather_icon",
         ],
         "number": [
+            "auxiliary_load",
             "floor_setpoint_max",
             "floor_setpoint_min",
             "max_temp",
@@ -816,7 +831,10 @@ MODEL_ATTRIBUTES = {
             "is_heating",
         ],
         "button": [],
-        "switch": ["safe_mode"],
+        "switch": [
+            "aux_heat_config",
+            "safe_mode",
+        ],
     },
     742: {  # TH1500WF double pole
         "sensor": [
@@ -1292,6 +1310,7 @@ MODEL_ATTRIBUTES = {
             "weather_icon",
         ],
         "number": [
+            "auxiliary_load",
             "floor_setpoint_max",
             "floor_setpoint_min",
             "max_temp",
@@ -1313,7 +1332,10 @@ MODEL_ATTRIBUTES = {
             "is_heating",
         ],
         "button": [],
-        "switch": ["safe_mode"],
+        "switch": [
+            "aux_heat_config",
+            "safe_mode",
+        ],
     },
     7373: {  # TH1500ZB double pole
         "sensor": [
@@ -1362,6 +1384,7 @@ MODEL_ATTRIBUTES = {
         "number": [
             "led_off_intensity",
             "led_on_intensity",
+            "light_load",
         ],
         "select": [
             "keypad",
@@ -1395,6 +1418,7 @@ MODEL_ATTRIBUTES = {
             "intensity_min",
             "led_off_intensity",
             "led_on_intensity",
+            "light_load",
         ],
         "select": [
             "keypad",
@@ -1428,6 +1452,7 @@ MODEL_ATTRIBUTES = {
             "intensity_min",
             "led_off_intensity",
             "led_on_intensity",
+            "light_load",
         ],
         "select": [
             "keypad",
@@ -2009,6 +2034,8 @@ EXPOSED_ATTRIBUTES = [
     "activation",
     "alert_temp",
     "aux_cycle_length",
+    "aux_heat_config",
+    "auxiliary_load",
     "backlight",
     "batt_alert",
     "batt_type",
@@ -2038,6 +2065,8 @@ EXPOSED_ATTRIBUTES = [
     "gauge_angle",
     "gauge_error",
     "gauge_type",
+    "gfci_alert",
+    "gfci_status",
     "hc_fan_speed",
     "hc_second_display",
     "heater_temp_min",
@@ -2061,6 +2090,7 @@ EXPOSED_ATTRIBUTES = [
     "led_on_color",
     "led_on_intensity",
     "level_status",
+    "light_load",
     "light_timer",
     "location",
     "low_fuel_alert",
@@ -2079,6 +2109,7 @@ EXPOSED_ATTRIBUTES = [
     "outdoor_temp",
     "phase_control",
     "pi_heating_demand",
+    "primary_load",
     "power_supply",
     "power_timer",
     "pro_aux_cycle_length",
