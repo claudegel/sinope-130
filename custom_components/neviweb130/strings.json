@@ -297,6 +297,9 @@
       }
     },
     "number": {
+      "auxiliary_load": {
+        "name": "Auxiliary Load"
+      },
       "brightness": {
         "name": "Brightness"
       },
@@ -329,6 +332,12 @@
       },
       "led_on_intensity": {
         "name": "Led On Intensity"
+      },
+      "light_load": {
+        "name": "Main Load"
+      },
+      "main_load": {
+        "name": "Main Load"
       },
       "max_cool_temp": {
         "name": "Cool Setpoint Max",
@@ -717,6 +726,9 @@
       "gauge_angle": {
         "name": "Gauge Angle"
       },
+      "gfci_status": {
+        "name": "Gfci status"
+      },
       "heat_stage1_hourly_count": {
         "name": "HeatStage1 hourly count"
       },
@@ -853,6 +865,9 @@
       "alert_temp": {
         "name": "Temp Alert"
       },
+      "aux_heat_config": {
+        "name": "Auxiliary Heat Config"
+      },
       "batt_alert": {
         "name": "Battery Alert"
       },
@@ -862,20 +877,23 @@
       "fuel_alert": {
         "name": "Fuel Alert"
       },
+      "gfci_alert": {
+        "name": "Gfci alert"
+      },
       "leak_alert": {
         "name": "Leak Alert"
       },
       "onoff2": {
         "name": "Onoff2"
       },
-      "temperature_alert": {
-        "name": "Temperature Alert"
-      },
       "refuel_alert": {
         "name": "Refuel Alert"
       },
       "safe_mode": {
         "name": "Safe mode"
+      },
+      "temperature_alert": {
+        "name": "Temperature Alert"
       },
       "temp_alert": {
         "name": "Low Temperature Alert"
