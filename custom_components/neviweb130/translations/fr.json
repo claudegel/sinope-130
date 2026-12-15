@@ -297,6 +297,9 @@
       }
     },
     "number": {
+      "auxiliary_load": {
+        "name": "Charge Auxiliaire"
+      },
       "brightness": {
         "name": "Intensité"
       },
@@ -326,6 +329,12 @@
       },
       "led_on_intensity": {
         "name": "Intensité DEL On"
+      },
+      "light_load": {
+        "name": "Charge Primaire"
+      },
+      "main_load": {
+        "name": "Charge Primaire"
       },
       "max_cool_temp": {
         "name": "Consigne Clim. Max"
@@ -687,6 +696,9 @@
       "gauge_angle": {
         "name": "Angle de jauge"
       },
+      "gfci_status": {
+        "name": "Statut GFCI"
+      },
       "heat_stage1_hourly_count": {
         "name": "Chaufage Étape 1 décompte horaire"
       },
@@ -772,6 +784,9 @@
       "alert_temp": {
         "name": "Alerte Température"
       },
+      "aux_heat_config": {
+        "name": "Configuration Chauffage Auxiliaire"
+      },
       "batt_alert": {
         "name": "Alerte Batterie"
       },
@@ -781,20 +796,23 @@
       "fuel_alert": {
         "name": "Alerte Combustible"
       },
+      "gfci_alert": {
+        "name": "Alerte GFCI"
+      },
       "leak_alert": {
         "name": "Alerte fuite"
       },
       "onoff2": {
         "name": "Onoff2"
       },
-      "temperature_alert": {
-        "name": "Alerte température"
-      },
       "refuel_alert": {
         "name": "Alerte Remplissage"
       },
       "safe_mode": {
         "name": "Mode sans échec"
+      },
+      "temperature_alert": {
+        "name": "Alerte température"
       },
       "temp_alert": {
         "name": "Alerte basse Température"
