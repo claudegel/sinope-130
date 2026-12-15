@@ -278,6 +278,13 @@ SENSOR_TYPES: tuple[Neviweb130SensorEntityDescription, ...] = (
         icon="mdi:water-percent",
     ),
     Neviweb130SensorEntityDescription(
+        key="gfci_status",
+        translation_key="gfci_status",
+        value_fn=lambda data: data["gfci_status"],
+        signal=SIGNAL_EVENTS_CHANGED,
+        icon="mdi:alarm",
+    ),
+    Neviweb130SensorEntityDescription(
         key="outdoor_temp",
         device_class=SensorDeviceClass.TEMPERATURE,
         state_class=SensorStateClass.MEASUREMENT,
