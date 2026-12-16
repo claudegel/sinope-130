@@ -783,6 +783,11 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
         return None
 
     @property
+    def light_load(self):
+        """Return wattage set for light and dimmer."""
+        return self._wattage
+
+    @property
     def intensity_min(self):
         if self._intensity_min is not None:
             return self._intensity_min
