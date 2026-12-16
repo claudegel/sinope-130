@@ -1970,7 +1970,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._cool_lockout_temp = None
         self._cool_max: float = 36
         self._cool_min: float = 15
-        self._cur_temp = 0.0
+        self._cur_temp: float | None = None
         self._cur_temp_before = 0.0
         self._cycle_length: str | None = None
         self._cycle_length_output2_status: str | None = "off"
@@ -2107,7 +2107,6 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
                     if not ignore_early_update(self._name, self._last_setpoint_change, ATTR_ROOM_SETPOINT, target):
                         self._target_temp = target
                     self._min_temp = device_data[ATTR_ROOM_SETPOINT_MIN]
-                    self._cur_temp = max(self._cur_temp, self._min_temp)
                     self._max_temp = device_data[ATTR_ROOM_SETPOINT_MAX]
                     self._temperature_format = device_data[ATTR_TEMP]
                     self._time_format = device_data[ATTR_TIME_FORMAT]
@@ -2712,6 +2711,8 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
     @override
     def hvac_action(self) -> str | HVACAction | None:  # type: ignore[override]
         """Return current HVAC action."""
+        if self._cur_temp is None:
+            return None
         gap = self._target_temp - self._cur_temp
         cool_gap = self._target_cool - self._cur_temp
         # Use the real heat level output when known, the thermostat keeps heating at low % near the setpoint
@@ -2870,6 +2871,8 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Set new target temperature."""
+        if self._cur_temp is None:
+            return None
         temperature = kwargs.get(ATTR_TEMPERATURE)
         if temperature is None:
             return
@@ -6847,7 +6850,6 @@ class Neviweb130WifiHPThermostat(Neviweb130Thermostat):
                     self._temp_display_value = room_display.get("value", self._temp_display_value)
                     self._temp_display_status = room_display.get("status", self._temp_display_status)
                     self._min_temp = device_data[ATTR_ROOM_SETPOINT_MIN]
-                    self._cur_temp = max(self._cur_temp, self._min_temp)
                     self._max_temp = device_data[ATTR_ROOM_SETPOINT_MAX]
                     self._target_temp_away = device_data[ATTR_ROOM_SETPOINT_AWAY]
                     cool = float(device_data[ATTR_COOL_SETPOINT])
@@ -7545,7 +7547,6 @@ class Neviweb130HeatCoolThermostat(Neviweb130Thermostat):
                     if not ignore_early_update(self._name, self._last_setpoint_change, ATTR_ROOM_SETPOINT, target):
                         self._target_temp = target
                     self._min_temp = device_data[ATTR_ROOM_SETPOINT_MIN]
-                    self._cur_temp = max(self._cur_temp, self._min_temp)
                     self._max_temp = device_data[ATTR_ROOM_SETPOINT_MAX]
                     cool = float(device_data[ATTR_COOL_SETPOINT])
                     if not ignore_early_update(self._name, self._last_setpoint_change, ATTR_COOL_SETPOINT, cool):
