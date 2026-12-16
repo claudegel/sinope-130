@@ -11,7 +11,7 @@ from typing import Final, override
 from homeassistant.components.number import NumberEntity, NumberEntityDescription
 from homeassistant.components.number.const import NumberDeviceClass, NumberMode
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTemperature, UnitOfTime
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfPower, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -34,6 +34,18 @@ class Neviweb130NumberEntityDescription(NumberEntityDescription):
 
 NUMBER_TYPES: Final[tuple[Neviweb130NumberEntityDescription, ...]] = (
     #  Climate attributes
+    Neviweb130NumberEntityDescription(
+        key="auxiliary_load",
+        icon="mdi:power-plug",
+        device_class=NumberDeviceClass.POWER,
+        mode=NumberMode.AUTO,
+        native_min_value=0,
+        native_max_value=4000,
+        native_step=1,
+        translation_key="auxiliary_load",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        entity_category=EntityCategory.CONFIG,
+    ),
     Neviweb130NumberEntityDescription(
         key="cool_lockout_temp",
         icon="mdi:thermometer",
@@ -166,6 +178,18 @@ NUMBER_TYPES: Final[tuple[Neviweb130NumberEntityDescription, ...]] = (
         translation_key="fan_filter_remain",
         native_unit_of_measurement=UnitOfTime.SECONDS,
     ),
+    Neviweb130NumberEntityDescription(
+        key="primary_load",
+        icon="mdi:power-plug",
+        device_class=NumberDeviceClass.POWER,
+        mode=NumberMode.AUTO,
+        native_min_value=0,
+        native_max_value=4000,
+        native_step=1,
+        translation_key="main_load",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        entity_category=EntityCategory.CONFIG,
+    ),
     #  Light attributes
     Neviweb130NumberEntityDescription(
         key="brightness",
@@ -210,6 +234,18 @@ NUMBER_TYPES: Final[tuple[Neviweb130NumberEntityDescription, ...]] = (
         native_step=1,
         translation_key="led_off_intensity",
         native_unit_of_measurement=PERCENTAGE,
+    ),
+    Neviweb130NumberEntityDescription(
+        key="light_load",
+        icon="mdi:power-plug",
+        device_class=NumberDeviceClass.POWER,
+        mode=NumberMode.AUTO,
+        native_min_value=0,
+        native_max_value=1800,
+        native_step=1,
+        translation_key="light_load",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        entity_category=EntityCategory.CONFIG,
     ),
     #  Switch attributes
     Neviweb130NumberEntityDescription(
@@ -327,6 +363,7 @@ class Neviweb130DeviceAttributeNumber(CoordinatorEntity[Neviweb130Coordinator], 
     _attr_entity_category = EntityCategory.CONFIG
 
     _ATTRIBUTE_METHODS = {
+        "auxiliary_load": lambda self, value: self._client.async_set_auxiliary_load(self._id, "on", value),
         "brightness": lambda self, value: self._client.async_set_brightness(self._id, value),
         "intensity_min": lambda self, value: self._client.async_set_light_min_intensity(self._id, value),
         "cool_lockout_temp": lambda self, value: self._client.async_set_cool_lockout(self._id, value),
@@ -347,10 +384,12 @@ class Neviweb130DeviceAttributeNumber(CoordinatorEntity[Neviweb130Coordinator], 
         "floor_setpoint_min": lambda self, value: self._client.async_set_floor_limit(
             self._id, value, "low", self.is_wifi_floor
         ),
+        "light_load": lambda self, value: self._client.async_set_wattage(self._id, value),
         "max_cool_temp": lambda self, value: self._client.async_set_cool_setpoint_max(self._id, value),
-        "min_cool_temp": lambda self, value: self._client.async_set_cool_setpoint_min(self._id, value),
         "max_temp": lambda self, value: self._client.async_set_setpoint_max(self._id, value),
+        "min_cool_temp": lambda self, value: self._client.async_set_cool_setpoint_min(self._id, value),
         "min_temp": lambda self, value: self._client.async_set_setpoint_min(self._id, value),
+        "primary_load": lambda self, value: self._client.async_set_primary_load(self, value),
         "temp_offset_heat": lambda self, value: self._client.async_set_temperature_offset(self._id, value, self.is_HC),
         "water_remaining_time": lambda self, value: self._client.async_set_remaining_time(self._id, value),
         "setpoint_away": lambda self, value: self._client.async_set_room_setpoint_away(self._id, value),
