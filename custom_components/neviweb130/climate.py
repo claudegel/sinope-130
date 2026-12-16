@@ -2285,6 +2285,11 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         return None
 
     @property
+    def aux_heat_config(self):
+        """Return aux heating configuration, on or slave for floor thermostats."""
+        return self._em_heat
+
+    @property
     def total_kwh_count(self):
         if self._total_kwh_count is not None:
             return self._total_kwh_count
@@ -2388,6 +2393,11 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
     @property
     def setpoint_away(self):
         return self._target_temp_away
+
+    @property
+    def auxiliary_load(self):
+        """Set auxiliary load of floor and low voltage thermostats."""
+        return self._load2
 
     @property
     def activation(self) -> bool:
@@ -3872,7 +3882,6 @@ class Neviweb130FloorThermostat(Neviweb130Thermostat):
         self._floor_min_status = "off"
         self._gfci_alert = None
         self._gfci_status = None
-        self._load2 = 0
 
     @override
     async def async_update(self) -> None:
@@ -4056,6 +4065,16 @@ class Neviweb130FloorThermostat(Neviweb130Thermostat):
                     )
 
     @property
+    def gfci_alert(self):
+        """Return gfci True (on) or False (off)."""
+        return self._gfci_alert
+
+    @property
+    def gfci_status(self):
+        """Return gfci status, ok or bad."""
+        return self._gfci_status
+
+    @property
     @override
     def extra_state_attributes(self) -> Mapping[str, Any]:
         """Return the state attributes."""
@@ -4119,7 +4138,7 @@ class Neviweb130FloorThermostat(Neviweb130Thermostat):
 
 
 class Neviweb130LowThermostat(Neviweb130Thermostat):
-    """Implementation of Neviweb TH1400ZB low voltage thermostat."""
+    """Implementation of Neviweb TH1400ZB, TH1420ZB-01 low voltage thermostat."""
 
     def __init__(self, data, device_info, name, sku, firmware, location, family, coordinator, entry):
         """Initialize."""
@@ -4129,7 +4148,6 @@ class Neviweb130LowThermostat(Neviweb130Thermostat):
         self._floor_min_status = "off"
         self._load1 = 0
         self._load1_status = "off"
-        self._load2 = 0
         self._pump_protec_period_status = "off"
 
     @override
@@ -5028,6 +5046,11 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
                     )
 
     @property
+    def primary_load(self):
+        """Return primary load in watt."""
+        return self._load1
+
+    @property
     @override
     def extra_state_attributes(self) -> Mapping[str, Any]:
         """Return the state attributes."""
@@ -5332,7 +5355,6 @@ class Neviweb130LowWifiThermostat(Neviweb130Thermostat):
         self._floor_min_status = "off"
         self._heat_source_type = None
         self._load1 = 0
-        self._load2 = 0
         self._pump_duration_value = None
         self._room_temp_error = None
         self._target_temp_away = None
@@ -5628,7 +5650,6 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
         self._gfci_status = None
         self._heat_source_type = None
         self._load1: int = 0
-        self._load2: float = 0.0
         self._room_temp_error = None
         self._target_temp_away = None
         self._temp_display_status = None
@@ -5825,6 +5846,16 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
                         title=f"Neviweb130 integration {VERSION}",
                         notification_id="neviweb130_update_restarted",
                     )
+
+    @property
+    def gfci_alert(self):
+        """Return gfci True (on) or False (off)."""
+        return self._gfci_alert
+
+    @property
+    def gfci_status(self):
+        """Return gfci status, ok or bad."""
+        return self._gfci_status
 
     @property
     @override
