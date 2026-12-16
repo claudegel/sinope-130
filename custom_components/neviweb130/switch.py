@@ -202,6 +202,23 @@ class Neviweb130SwitchEntityDescription(SwitchEntityDescription):
 
 
 SWITCH_TYPES: tuple[Neviweb130SwitchEntityDescription, ...] = (
+    #  thermostat attributes
+    Neviweb130SwitchEntityDescription(
+        key="aux_heat_config",
+        name="aux_heat_config",
+        device_class=SwitchDeviceClass.SWITCH,
+        translation_key="aux_heat_config",
+        signal=SIGNAL_EVENTS_CHANGED,
+        icon="mdi:thermostat",
+    ),
+    Neviweb130SwitchEntityDescription(
+        key="gfci_alert",
+        name="gfci_alert",
+        device_class=SwitchDeviceClass.SWITCH,
+        translation_key="gfci_alert",
+        signal=SIGNAL_EVENTS_CHANGED,
+        icon="mdi:alarm",
+    ),
     #  switch attributes
     Neviweb130SwitchEntityDescription(
         key="onOff2",
@@ -2738,10 +2755,12 @@ class Neviweb130DeviceAttributeSwitch(CoordinatorEntity[Neviweb130Coordinator], 
     _attr_should_poll = True
 
     _ATTRIBUTE_METHODS = {
-        "alert_temp": lambda self, state: self._client.async_set_switch_temp_alert(self._id, 1 if state else 0),
-        "batt_alert": lambda self, state: self._client.async_set_battery_alert(self._id, state),
         "action_close": lambda self, state: self._client.async_set_sensor_closure_action(self._id, state),
+        "alert_temp": lambda self, state: self._client.async_set_switch_temp_alert(self._id, 1 if state else 0),
+        "aux_heat_config": lambda self, state: self._client.async_set_aux_config(self._id, "slave" if state else "off"),
+        "batt_alert": lambda self, state: self._client.async_set_battery_alert(self._id, state),
         "fuel_alert": lambda self, state: self._client.async_set_fuel_alert(self._id, state),
+        "gfci_alert": lambda self, state: self._client.async_set_gfci_alert(self._id, state),
         "leak_alert": lambda self, state: self._client.async_set_sensor_leak_alert(self._id, state),
         "onOff2": lambda self, state: self._client.async_set_onoff2(self._id, "on" if state else "off"),
         "refuel_alert": lambda self, state: self._client.async_set_refuel_alert(self._id, state),
