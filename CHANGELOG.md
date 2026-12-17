@@ -2,6 +2,14 @@
 
 All modification for this custom_component will be added in this file.
 
+## [v4.3.7] - 2026-12-17
+### Added
+
+### Fix
+- Fix attribut current_temperature drop to 0 at HA startup
+
+### Doc
+
 ## [v4.3.6] - 2026-12-13
 ### Added
 
