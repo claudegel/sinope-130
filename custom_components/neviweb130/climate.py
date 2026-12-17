@@ -2304,7 +2304,7 @@ class Neviweb130Thermostat(ClimateEntity):
         self._cool_lockout_temp = None
         self._cool_max = 36
         self._cool_min = 15
-        self._cur_temp = None
+        self._cur_temp: float | None = None
         self._cur_temp_before = 0.0
         self._cycle_length = 0
         self._cycle_length_output2_status = "off"
