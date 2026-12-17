@@ -1971,7 +1971,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._cool_max: float = 36
         self._cool_min: float = 15
         self._cur_temp: float | None = None
-        self._cur_temp_before = 0.0
+        self._cur_temp_before: float | None = 0.0
         self._cycle_length: str | None = None
         self._cycle_length_output2_status: str | None = "off"
         self._cycle_length_output2_value: str | None = None
@@ -2872,7 +2872,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Set new target temperature."""
         if self._cur_temp is None:
-            return None
+            return
         temperature = kwargs.get(ATTR_TEMPERATURE)
         if temperature is None:
             return
