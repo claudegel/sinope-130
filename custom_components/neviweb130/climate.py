@@ -3006,7 +3006,7 @@ class Neviweb130Thermostat(ClimateEntity):
     def set_temperature(self, **kwargs: Any) -> None:
         """Set new target temperature."""
         if self._cur_temp is None:
-            return None
+            return
         temperature = kwargs.get(ATTR_TEMPERATURE)
         if temperature is None:
             return
