@@ -6,7 +6,7 @@ All modification for this custom_component will be added in this file.
 ### Added
 
 ### Fix
-- Fix attribut current_temperature drop to 0 at HA startup
+- Fix attribute current_temperature drop to 0 at HA startup
 
 ### Doc
 
