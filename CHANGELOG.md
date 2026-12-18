@@ -25,6 +25,56 @@ All modification for this custom_component will be added in this file.
 - Add V2 documentation for new account setting.
 - Add V2 documentation for account options management.
 - Add V2 documentation for new options in config_flow.
+## [v4.3.7] - 2026-12-17
+### Added
+
+### Fix
+- Fix attribute current_temperature drop to 0 at HA startup
+
+### Doc
+
+## [v4.3.6] - 2026-12-13
+### Added
+
+### Fix
+- Fix HP6000WF property that prevent device loading.
+
+### Doc
+
+## [v4.3.5] - 2026-12-11
+### Added
+- Add Non-blocking startup: don't gate HA boot on the initial Neviweb devices polling.
+- Add energy statistic for TH1133CR and TH1134CR.
+- Add `cloud` option (`neviweb` or `schluter`, global or per account) to connect to the Schluter DITRA-HEAT cloud.
+- Add support for Schluter DITRA-HEAT-E-RS1 Wi-Fi floor thermostat (model 740).
+- Add DITRA-HEAT-E-RS1 attributes floorSetpointPwm, floorSetpointPwmMin, floorSetpointPwmMax, floorSensorOffset,
+  floorSetpointPwmTimeout and language (model 740 only).
+- Add model 740 to HAVE_BEDROOM_BACKLIGHT; the DITRA-HEAT-E-RS1 supports backlightAutoDim bedroom.
+- Add services set_floor_setpoint, set_floor_setpoint_max, set_floor_setpoint_min, set_floor_offset and
+  set_floor_timeout for the DITRA-HEAT-E-RS1.
+- Add frost_protection preset for the DITRA-HEAT-E-RS1 (setpointMode frostProtection).
+- Add eco_onOff (drStatus onOff) to all Wi-Fi floor thermostats.
+- Add many error message translations.
+- Add stats for TH1133CR, TH1134CR, TH1133WF and TH1134WF.
+
+### Fix
+- Fix hvac_action for Wi-Fi device slow to report heating demand.
+- Block device that do not respond on initial polling.
+- Prevent disabled device from blocking neviweb130 startup.
+- Use get method for config2ndDisplay in Wi-Fi floor thermostat update; the DITRA-HEAT-E-RS1 does not report it.
+- Fix stats counters to avoid overlap on rebuild.
+- Refactor second display logic to include display conversion.
+- Set minimum HA version to 2026.11.0 to prevent update for older version that break neviweb130.
+- Switch disconnected sensor error for TH6xxxWF to follow NOTIFY parameter.
+
+### Doc
+- Add `cloud` option and DITRA-HEAT-E-RS1 to readme.md and readme_fr.md.
+- Add DITRA-HEAT-E-RS1 attributes to readme.md and readme_fr.md.
+- Add DITRA-HEAT-E-RS1 services and frost_protection preset to readme.md and readme_fr.md.
+- Add eco_onOff to the Eco Sinope thermostat attributes in readme.md and readme_fr.md.
+- Updated startup message with additional instruction, French and English.
+- Update readme.md for Marketplace as replacement of HACS, French and English.
+- Improve the statistics sections of the readme.md and readme_fr.md doc (EN/FR).
 
 ## [v4.3.4] - 2026-11-13
 ### Added
