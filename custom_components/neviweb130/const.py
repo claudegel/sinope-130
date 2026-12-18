@@ -2155,6 +2155,7 @@ EXPOSED_ATTRIBUTES = [
     "whp_fan_speed",
     # Constants
     "model",
+    "have_stat",
     "is_color_wifi",
     "is_gen2",
     "is_HC_like",
