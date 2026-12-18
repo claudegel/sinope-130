@@ -1056,6 +1056,9 @@ def convert(sampling):
 def convert_to_percent(angle, low, high):
     """Convert tank gauge angle to tank percentage."""
 
+    if angle is None or low is None or high is None:
+        return None
+
     x = angle
     x_min = 110
     if low == 5:
