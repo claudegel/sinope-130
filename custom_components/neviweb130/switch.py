@@ -1030,6 +1030,7 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         self._drstatus_onoff = "off"
         self._drstatus_optout = "off"
         self._energy_stat_time = time.time() - 1500
+        self._have_stat: bool = True
         self._hour_kwh: float = 0.0
         self._hourly_kwh_count: float = 0.0
         self._input_1_off_delay: str | None = None
@@ -1214,6 +1215,11 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         if self._rssi is not None:
             return self._rssi
         return None
+
+    @property
+    def have_stat(self) -> bool:
+        """Return True if device have energy statistic from Neviweb."""
+        return self._have_stat
 
     @property
     def total_kwh_count(self):
@@ -2640,6 +2646,7 @@ class Neviweb130ControllerSwitch(Neviweb130Switch):
                         self._low_temp_status = device_data.get(ATTR_LOW_TEMP_STATUS, self._low_temp_status)
                         self._input_name_2 = device_data[ATTR_NAME_2]
                         self._output_name_2 = device_data[ATTR_OUTPUT_NAME_2]
+                        self._have_stat = False
                         if ATTR_DRSTATUS in device_data:
                             self._drstatus_active = device_data[ATTR_DRSTATUS][ATTR_DRACTIVE]
                             self._drstatus_onOff = device_data[ATTR_DRSTATUS][ATTR_ONOFF]
