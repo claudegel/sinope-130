@@ -2003,6 +2003,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._floor_min_status = None
         self._floor_mode = None
         self._floor_sensor_type = None
+        self._have_stat: bool = True
         self._heat_cool: HVACMode | str | None = None
         self._heat_level: int | None = 0
         self._heat_lockout_temp = None
@@ -2287,6 +2288,11 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
     def aux_heat_config(self):
         """Return aux heating configuration, on or slave for floor thermostats."""
         return self._em_heat
+
+    @property
+    def have_stat(self) -> bool:
+        """Return True if device have energy statistic from neviweb."""
+        return self._have_stat
 
     @property
     def total_kwh_count(self):
@@ -4976,6 +4982,8 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
                     self._temp_display_status = room_display.get("status", self._temp_display_status)
                     self._interlock_id = device_data.get(ATTR_INTERLOCK_ID, self._interlock_id)
                     self._interlock_partner = device_data.get(ATTR_INTERLOCK_PARTNER, self._interlock_partner)
+                    if self._load1 == 0:
+                        self._have_stat = False
 
                 elif device_data["errorCode"] == "ReadTimeout":
                     _LOGGER.warning(
@@ -5220,6 +5228,8 @@ class Neviweb130ColorWifiThermostat(Neviweb130Thermostat):
                     room_display = device_data.get(ATTR_ROOM_TEMP_DISPLAY, {})
                     self._temp_display_value = room_display.get("value", self._temp_display_value)
                     self._temp_display_status = room_display.get("status", self._temp_display_status)
+                    if self._load1 == 0:
+                        self._have_stat = False
 
                 elif device_data["errorCode"] == "ReadTimeout":
                     _LOGGER.warning(
@@ -5492,6 +5502,8 @@ class Neviweb130LowWifiThermostat(Neviweb130Thermostat):
                     self._load2 = device_data[ATTR_FLOOR_OUTPUT2]
                     self._pump_duration_value = device_data.get(ATTR_PUMP_PROTEC_DURATION, self._pump_duration_value)
                     self._em_heat = device_data.get(ATTR_FLOOR_AUX, self._em_heat)
+                    if self._load1 == 0:
+                        self._have_stat = False
 
                 elif device_data["errorCode"] == "ReadTimeout":
                     _LOGGER.warning(
@@ -5777,6 +5789,8 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
                     room_display = device_data.get(ATTR_ROOM_TEMP_DISPLAY, {})
                     self._temp_display_value = room_display.get("value", self._temp_display_value)
                     self._temp_display_status = room_display.get("status", self._temp_display_status)
+                    if self._sku != "FLP55" and self._sku != "PS120_240WF":
+                        self._have_stat = False
 
                 elif device_data["errorCode"] == "ReadTimeout":
                     _LOGGER.warning(
@@ -6252,6 +6266,7 @@ class Neviweb130HPThermostat(Neviweb130Thermostat):
         self._fan_cap = None
         self._model = None
         self._sound_cap = None
+        self._have_stat: bool = False
 
     @override
     async def async_update(self) -> None:
@@ -6739,6 +6754,7 @@ class Neviweb130WifiHPThermostat(Neviweb130Thermostat):
         self._room_temp_error = None
         self._sound_cap = None
         self._temp_display_status = None
+        self._have_stat: bool = False
 
     @override
     async def async_update(self) -> None:
