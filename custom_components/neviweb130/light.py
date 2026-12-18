@@ -555,6 +555,7 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
         self._double_up = None
         self._energy_stat_time = time.time() - 1500
         self._error_code = None
+        self._have_stat: bool = True
         self._hour_kwh: float = 0.0
         self._hourly_kwh_count: float = 0.0
         self._intensity_min = None
@@ -745,6 +746,11 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
         if self._rssi is not None:
             return self._rssi
         return None
+
+    @property
+    def have_stat(self) -> bool:
+        """Return True if device have energy statistic from Neviweb."""
+        return self._have_stat
 
     @property
     def total_kwh_count(self):
