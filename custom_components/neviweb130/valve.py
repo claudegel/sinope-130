@@ -613,6 +613,7 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         self._flowmeter_opt_alarm = None
         self._flowmeter_threshold = None
         self._flowmeter_timer = None
+        self._have_stat: bool = False
         self._hour_kwh: float = 0.0
         self._hourly_kwh_count: float = 0.0
         self._last_valve_change: float | None = None
@@ -862,6 +863,11 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         if self._rssi is not None:
             return self._rssi
         return None
+
+    @property
+    def have_stat(self) -> bool:
+        """Return True if device have energy statistic from Neviweb."""
+        return self._have_stat
 
     @property
     def total_flow_count(self):
@@ -1536,6 +1542,8 @@ class Neviweb130WifiValve(Neviweb130Valve):
                     else:
                         closure = device_data.get(ATTR_VALVE_CLOSURE, {})
                         self._valve_closure = closure.get("source", self._valve_closure)
+                    if self._flowmeter_multiplier != 0:
+                        self._have_stat = True
 
                 else:
                     _LOGGER.warning(
@@ -1787,6 +1795,8 @@ class Neviweb130MeshValve(Neviweb130Valve):
                     self._batt_status_normal = device_data.get(ATTR_BATT_STATUS_NORMAL, self._batt_status_normal)
                     self._rssi = device_data.get(ATTR_RSSI, self._rssi)
                     self._flowmeter_enabled = device_data.get(ATTR_FLOW_ENABLED, self._flowmeter_enabled)
+                    if self._flowmeter_multiplier != 0:
+                        self._have_stat = True
                     if (
                         ATTR_ERROR_CODE_SET1 in device_data
                         and device_data[ATTR_ERROR_CODE_SET1]
@@ -2034,6 +2044,8 @@ class Neviweb130WifiMeshValve(Neviweb130Valve):
                     self._flow_alarm_2 = device_data.get(ATTR_FLOW_ALARM2, self._flow_alarm_2)
                     self._temp_action_low = device_data.get(ATTR_TEMP_ACTION_LOW, self._temp_action_low)
                     self._batt_action_low = device_data.get(ATTR_BATT_ACTION_LOW, self._batt_action_low)
+                    if self._flowmeter_multiplier != 0:
+                        self._have_stat = True
 
                 else:
                     _LOGGER.warning(
