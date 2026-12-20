@@ -210,8 +210,10 @@ BINARY_SENSOR_TYPES: Final[tuple[Neviweb130BinarySensorEntityDescription, ...]] 
 
 
 def get_attributes_for_model(model):
-    return MODEL_ATTRIBUTES.get(model, {}).get("binary_sensor", [])
-
+    """Select entity attributes specific for this model."""
+    result = MODEL_ATTRIBUTES.get(model, {}).get("binary_sensor", [])
+    _LOGGER.debug("Binary_sensors entities found for model %s = %s", model, result)
+    return result
 
 def create_attribute_binary_sensors(hass, entry, data, coordinator, device_registry):
     entities = []
