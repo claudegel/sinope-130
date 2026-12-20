@@ -215,6 +215,7 @@ def get_attributes_for_model(model):
     _LOGGER.debug("Binary_sensors entities found for model %s = %s", model, result)
     return result
 
+
 def create_attribute_binary_sensors(hass, entry, data, coordinator, device_registry):
     entities = []
     client = data["neviweb130_client"]
