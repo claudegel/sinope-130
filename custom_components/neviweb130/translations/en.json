@@ -6,6 +6,7 @@
         "title": "Neviweb130: Sinope Zigbee and Wi-Fi devices control",
         "description": "Enter your Neviweb credentials and options: login (email), password, locations (use fields location, location 2 and location 3 if you have multiple locations, or leave all 3 empty to auto-detect), (set to _ to block detection), scan_interval, homekit_support, stat_interval and notifications.\n(* = required), Click on button ? for help and documentation.",
         "data": {
+          "cloud": "Portal name, neviweb or schluter.",
           "prefix": "Neviweb account name, optional for first account.",
           "username": "Neviweb email",
           "password": "[%key:common::config_flow::data::password%]",
@@ -24,6 +25,7 @@
         "title": "Neviweb130: reconfigure options",
         "description": "Update your Neviweb credentials and options: login (email), password, locations (use fields location, location 2 and location 3 if you have multiple locations, or leave all 3 empty to auto-detect), (set to _ to block detection), scan_interval, homekit_support, stat_interval and notifications.\n(* = required), Click on button ? for help and documentation.",
         "data": {
+          "cloud": "Portal name, neviweb or schluter.",
           "prefix": "Neviweb account name, required for all accounts, set to default for first one.",
           "username": "Neviweb email",
           "password": "[%key:common::config_flow::data::password%]",
@@ -46,6 +48,7 @@
     },
     "error": {
       "cannot_connect": "Test connection to Neviweb failed, check user and password.",
+      "invalid_portal_name": "Portal names must be one of: neviweb or schluter.",
       "invalid_user_email": "Email provided is not valid.",
       "bad_data_entry": "Check data entered for errors.",
       "bad_network_name": "Network name can't contain accented characters.",
@@ -347,6 +350,21 @@
       },
       "min_temp": {
         "name": "Setpoint Min"
+      },
+      "pwm_floor_sensor_offset": {
+        "name": "Floor Sensor Offset"
+      },
+      "pwm_floor_setpoint": {
+        "name": "Floor Setpoint"
+      },
+      "pwm_floor_setpoint_max": {
+        "name": "Floor Setpoint Max"
+      },
+      "pwm_floor_setpoint_min": {
+        "name": "Floor Setpoint Min"
+      },
+      "pwm_floor_setpoint_timeout": {
+        "name": "Floor Setpoint Timeout"
       },
       "setpoint_away": {
         "name": "Setpoint Away"
