@@ -2031,8 +2031,8 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._rssi = None
         self._snooze: float = 0.0
         self._sound_conf = None
-        self._target_cool = 21.5
-        self._target_temp = 20.0
+        self._target_cool = None
+        self._target_temp = None
         self._target_temp_away = None
         self._temp_display_value = None
         self._temperature: float = 20.0
@@ -2657,7 +2657,8 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         if self._target_temp is not None:
             temp = self._target_temp + self._drsetpoint_value
         else:
-            temp = 0
+            return
+
         if temp < self._min_temp:
             return self._min_temp
         if temp > self._max_temp:
@@ -2665,11 +2666,14 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         return temp
 
     @property
-    def target_cool_temperature(self) -> float:
+    def target_cool_temperature(self) -> float | None:
         """Return the cooling temperature we try to reach."""
 
         # temp est toujours un float
-        temp = self._target_cool if self._target_cool is not None else 21.5
+        if self._target_cool is not None:
+            temp = self._target_cool
+        else:
+            return
 
         # valeurs min/max guarantees float
         cool_min = self._cool_min if self._cool_min is not None else 15.0
@@ -2711,10 +2715,13 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
     @override
     def hvac_action(self) -> str | HVACAction | None:  # type: ignore[override]
         """Return current HVAC action."""
-        if self._cur_temp is None:
-            return None
+        if self._cur_temp is None or self._target_temp is None:
+            return
         gap = self._target_temp - self._cur_temp
-        cool_gap = self._target_cool - self._cur_temp
+        if self._target_cool is not None:
+            cool_gap = self._target_cool - self._cur_temp
+        else:
+            cool_gap = 0.0
         # Use the real heat level output when known, the thermostat keeps heating at low % near the setpoint
         heating = self._heat_level > 0 if self._heat_level is not None else gap >= 0.2
         cooling = cool_gap >= 0.2
@@ -6497,16 +6504,18 @@ class Neviweb130HPThermostat(Neviweb130Thermostat):
     @override
     def native_target_temperature(self) -> float | None:
         """Return the temperature we try to reach less Eco Sinope dr_setpoint delta."""
+        if self._target_temp is None:
+            return
 
         # Default temp
         temp = self._target_temp
 
         # If HVACMode.heat, apply native_target_temperature_low
-        if self.hvac_mode == HVACMode.HEAT and self._target_temp is not None:
+        if self.hvac_mode == HVACMode.HEAT:
             temp = self._target_temp + self._drsetpoint_value
 
         # If HVACMode.cool, apply native_target_temperature_high
-        elif self.hvac_mode == HVACMode.COOL:
+        elif self.hvac_mode == HVACMode.COOL and self._target_cool is not None:
             temp = self._target_cool
 
         # Other modes
@@ -7114,7 +7123,7 @@ class Neviweb130WifiHPThermostat(Neviweb130Thermostat):
                 temp = self._target_temp + delta
 
         # COOL → target_cool (no DR)
-        elif mode == HVACMode.COOL:
+        elif mode == HVACMode.COOL and self._target_cool is not None:
             temp = self._target_cool
 
         # AUTO / HEAT_COOL → single setpoint (target_temp + DR)
@@ -7891,13 +7900,15 @@ class Neviweb130HeatCoolThermostat(Neviweb130Thermostat):
     @override
     def native_target_temperature(self) -> float | None:
         """Return the temperature we try to reach less Eco Sinope dr_setpoint delta."""
-        if self.hvac_mode == HVACMode.COOL:
+        
+        if self.hvac_mode == HVACMode.COOL and self._target_cool is not None:
             return self._target_cool
         else:
-            return self._target_temp + self._drsetpoint_value
+            if self._target_temp is not None:
+                return self._target_temp + self._drsetpoint_value
 
         # In HEAT_COOL or AUTO mode, this should be None
-        return None
+        return
 
     @property
     @override
