@@ -21,6 +21,7 @@ from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
+    CONF_CLOUD,
     CONF_HOMEKIT_MODE,
     CONF_IGNORE_MIWI,
     CONF_NOTIFY,
@@ -51,6 +52,7 @@ from .helpers import (
 )
 
 # Exposed for Home Assistant YAML validation.
+from .schema import CLOUD as DEFAULT_CLOUD
 from .schema import CONFIG_SCHEMA  # noqa: F401
 from .schema import HOMEKIT_MODE as DEFAULT_HOMEKIT_MODE
 from .schema import IGNORE_MIWI as DEFAULT_IGNORE_MIWI
@@ -434,6 +436,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     _LOGGER.debug("Setting scan interval to: %s", SCAN_INTERVAL)
 
+    cloud = entry.data.get(CONF_CLOUD, DEFAULT_CLOUD)
+    _LOGGER.debug("Setting cloud name to %s", cloud)
+
     homekit_mode = entry.data.get(CONF_HOMEKIT_MODE, DEFAULT_HOMEKIT_MODE)
     _LOGGER.debug("Setting Homekit mode to: %s", homekit_mode)
 
@@ -475,6 +480,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         config_entry=entry,
         session_manager=session_manager,
         counter=counter,
+        cloud=cloud,
     )
 
     try:
@@ -499,6 +505,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             "notify": notify,
             "safe_mode": safe_mode,
             "prefix": prefix,
+            "cloud": cloud,
         }
     )
 
