@@ -50,7 +50,6 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
-    ALL_MODEL,
     ATTR_ACTIVE,
     ATTR_AWAY_ACTION,
     ATTR_BATT_INFO,
@@ -115,6 +114,7 @@ from .const import (
     ATTR_WIFI_WATT_NOW,
     ATTR_WIFI_WATTAGE,
     DOMAIN,
+    FULL_MODEL,
     MODE_AUTO,
     MODE_MANUAL,
     MODE_OFF,
@@ -334,7 +334,10 @@ SWITCH_TYPES: tuple[Neviweb130SwitchEntityDescription, ...] = (
 
 
 def get_attributes_for_model(model):
-    return MODEL_ATTRIBUTES.get(model, {}).get("switch", [])
+    """Select entity attributes specific for this model."""
+    result = MODEL_ATTRIBUTES.get(model, {}).get("switch", [])
+    _LOGGER.debug("Switch found for model %s = %s", model, result)
+    return result
 
 
 SUPPORTED_WIFI_MODES = [
@@ -478,7 +481,7 @@ def create_attribute_switch(hass, entry, data, coordinator, device_registry):
 
         for device_info in gateway_data:
             model = device_info["signature"]["model"]
-            if model not in ALL_MODEL:
+            if model not in FULL_MODEL:
                 continue
 
             device_id = str(device_info["id"])
