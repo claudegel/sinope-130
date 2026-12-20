@@ -113,6 +113,11 @@ from .const import (
     ATTR_PUMP_PROTEC,
     ATTR_PUMP_PROTEC_DURATION,
     ATTR_PUMP_PROTEC_PERIOD,
+    ATTR_PWM_FLOOR_SENSOR_OFFSET,
+    ATTR_PWM_FLOOR_SETPOINT,
+    ATTR_PWM_FLOOR_SETPOINT_MAX,
+    ATTR_PWM_FLOOR_SETPOINT_MIN,
+    ATTR_PWM_SETPOINT_TIMEOUT,
     ATTR_REFUEL,
     ATTR_REVERSING_VALVE_POLARITY,
     ATTR_ROOM_SETPOINT,
@@ -134,6 +139,7 @@ from .const import (
     ATTR_TIMER2,
     ATTR_WATER_TEMP_MIN,
     ATTR_WIFI_KEYPAD,
+    CLOUD_HOSTS,
     CONF_SAFE_MODE,
     EXPOSED_ATTRIBUTES,
     HAVE_BEDROOM_BACKLIGHT,
@@ -149,6 +155,7 @@ from .helpers import (
     parse_safe_mode,
     translate_error,
 )
+from .schema import CLOUD as DEFAULT_CLOUD
 from .schema import (
     HA_TO_NEVIWEB_CONTROLLED,
     HA_TO_NEVIWEB_DELAY,
@@ -171,13 +178,6 @@ from .schema import (
 _LOGGER = logging.getLogger(__name__)
 
 REQUESTS_TIMEOUT = 30
-HOST = "https://neviweb.com"
-LOGIN_URL = f"{HOST}/api/login"
-LOCATIONS_URL = f"{HOST}/api/locations?account$id="
-GATEWAY_DEVICE_URL = f"{HOST}/api/devices?location$id="
-DEVICE_DATA_URL = f"{HOST}/api/device/"
-NEVIWEB_LOCATION = f"{HOST}/api/location/"
-NEVIWEB_WEATHER = f"{HOST}/api/weather?code="
 
 
 def extract_device_attributes(dev) -> dict:
@@ -333,11 +333,21 @@ class Neviweb130Client:
         *,
         session_manager=None,
         counter=None,
+        cloud: str = DEFAULT_CLOUD,
         timeout=REQUESTS_TIMEOUT,
     ) -> None:
         """Initialize the client object."""
         #        self.coordinator = coordinator
         self.hass = hass
+        # Neviweb or white-labelled Neviweb cloud (same API, different host and login interface)
+        self._interface = cloud
+        host = CLOUD_HOSTS[cloud]
+        self._login_url = f"{host}/api/login"
+        self._locations_url = f"{host}/api/locations?account$id="
+        self._gateway_device_url = f"{host}/api/devices?location$id="
+        self._device_data_url = f"{host}/api/device/"
+        self._portal_location = f"{host}/api/location/"
+        self._portal_weather = f"{host}/api/weather?code="
         self._email = username
         self._password = password
         self._network_name = network
@@ -428,7 +438,7 @@ class Neviweb130Client:
         data = {
             "username": self._email,
             "password": self._password,
-            "interface": "neviweb",
+            "interface": self._interface,
             "stayConnected": 1,
         }
 
@@ -436,7 +446,7 @@ class Neviweb130Client:
 
         try:
             async with session.post(
-                LOGIN_URL,
+                self._login_url,
                 json=data,
                 cookies=self._cookies,
                 allow_redirects=False,
@@ -514,7 +524,7 @@ class Neviweb130Client:
 
         try:
             async with session.get(
-                LOCATIONS_URL + self._account,
+                self._locations_url + self._account,
                 headers=self._headers,
                 cookies=self._cookies,
                 timeout=self._timeout,
@@ -634,7 +644,7 @@ class Neviweb130Client:
         async def _fetch_gateway_data(gateway_id: str):
             try:
                 async with session.get(
-                    GATEWAY_DEVICE_URL + str(gateway_id),
+                    self._gateway_device_url + str(gateway_id),
                     headers=self._headers,
                     cookies=self._cookies,
                     timeout=self._timeout,
@@ -721,7 +731,7 @@ class Neviweb130Client:
         await self._increment()
         session = await self.session
 
-        url = DEVICE_DATA_URL + str(device_id) + "/attribute?attributes=" + ",".join(attributes)
+        url = self._device_data_url + str(device_id) + "/attribute?attributes=" + ",".join(attributes)
         _LOGGER.debug("Fetching attributes for device %s with URL: %s", device_id, url)
 
         try:
@@ -789,7 +799,7 @@ class Neviweb130Client:
         await self._increment()
         session = await self.session
 
-        url = DEVICE_DATA_URL + str(device_id) + "/status"
+        url = self._device_data_url + str(device_id) + "/status"
         _LOGGER.debug("Fetching status for device %s with URL: %s", device_id, url)
 
         try:
@@ -825,7 +835,7 @@ class Neviweb130Client:
         await self._increment()
         session = await self.session
 
-        url = NEVIWEB_LOCATION + str(location) + "/notifications"
+        url = self._portal_location + str(location) + "/notifications"
         _LOGGER.debug("Fetching Neviweb status with URL: %s", url)
 
         try:
@@ -861,7 +871,7 @@ class Neviweb130Client:
         await self._increment()
         session = await self.session
 
-        url = DEVICE_DATA_URL + str(device_id) + "/alert"
+        url = self._device_data_url + str(device_id) + "/alert"
         _LOGGER.debug("Fetching device %s alert with URL: %s", device_id, url)
 
         try:
@@ -898,9 +908,9 @@ class Neviweb130Client:
         await self._increment()
         session = await self.session
         if HC:
-            url = DEVICE_DATA_URL + str(device_id) + "/energy/monthly"
+            url = self._device_data_url + str(device_id) + "/energy/monthly"
         else:
-            url = DEVICE_DATA_URL + str(device_id) + "/consumption/monthly"
+            url = self._device_data_url + str(device_id) + "/consumption/monthly"
         _LOGGER.debug("Fetching device %s monthly stats with URL: %s", device_id, url)
 
         try:
@@ -955,9 +965,9 @@ class Neviweb130Client:
         await self._increment()
         session = await self.session
         if HC:
-            url = DEVICE_DATA_URL + str(device_id) + "/energy/daily"
+            url = self._device_data_url + str(device_id) + "/energy/daily"
         else:
-            url = DEVICE_DATA_URL + str(device_id) + "/consumption/daily"
+            url = self._device_data_url + str(device_id) + "/consumption/daily"
         _LOGGER.debug("Fetching device %s daily stats with URL: %s", device_id, url)
 
         try:
@@ -1012,9 +1022,9 @@ class Neviweb130Client:
         await self._increment()
         session = await self.session
         if HC:
-            url = DEVICE_DATA_URL + str(device_id) + "/energy/hourly"
+            url = self._device_data_url + str(device_id) + "/energy/hourly"
         else:
-            url = DEVICE_DATA_URL + str(device_id) + "/consumption/hourly"
+            url = self._device_data_url + str(device_id) + "/consumption/hourly"
         _LOGGER.debug("Fetching device %s hourly stats with URL: %s", device_id, url)
 
         try:
@@ -1069,7 +1079,7 @@ class Neviweb130Client:
 
         session = await self.session
 
-        url = NEVIWEB_WEATHER + self._code
+        url = self._portal_weather + self._code
         _LOGGER.debug("Fetching Neviweb weather data with URL: %s", url)
 
         try:
@@ -1109,7 +1119,7 @@ class Neviweb130Client:
         await self._increment()
         session = await self.session
 
-        url = DEVICE_DATA_URL + str(device_id) + "/attribute?attributes=errorCodeSet1"
+        url = self._device_data_url + str(device_id) + "/attribute?attributes=errorCodeSet1"
         _LOGGER.debug("Fetching device %s sensor error with URL: %s", device_id, url)
 
         try:
@@ -1515,6 +1525,36 @@ class Neviweb130Client:
             temp = None
         data = {ATTR_FLOOR_AIR_LIMIT: {"status": status, "value": temp}}
         _LOGGER.debug("floorairlimit.data = %s", data)
+        return await self.async_set_device_attributes(device_id, data)
+
+    async def async_set_floor_setpoint_pwm(self, device_id: str, percent: int) -> bool:
+        """Set floor output in % used in regulator mode for DITRA-HEAT-E-RS1."""
+        data = {ATTR_PWM_FLOOR_SETPOINT: percent}
+        _LOGGER.debug("floor_setpoint_pwm.data = %s", data)
+        return await self.async_set_device_attributes(device_id, data)
+
+    async def async_set_floor_setpoint_pwm_max(self, device_id: str, percent: int) -> bool:
+        """Set maximum regulator floor output in % for DITRA-HEAT-E-RS1."""
+        data = {ATTR_PWM_FLOOR_SETPOINT_MAX: percent}
+        _LOGGER.debug("floor_setpoint_pwm_max.data = %s", data)
+        return await self.async_set_device_attributes(device_id, data)
+
+    async def async_set_floor_setpoint_pwm_min(self, device_id: str, percent: int) -> bool:
+        """Set minimum regulator floor output in % for DITRA-HEAT-E-RS1."""
+        data = {ATTR_PWM_FLOOR_SETPOINT_MIN: percent}
+        _LOGGER.debug("floor_setpoint_pwm_min.data = %s", data)
+        return await self.async_set_device_attributes(device_id, data)
+
+    async def async_set_floor_sensor_offset(self, device_id: str, offset: float) -> bool:
+        """Set floor sensor offset in °C for DITRA-HEAT-E-RS1."""
+        data = {ATTR_PWM_FLOOR_SENSOR_OFFSET: offset}
+        _LOGGER.debug("floor_sensor_offset.data = %s", data)
+        return await self.async_set_device_attributes(device_id, data)
+
+    async def async_set_floor_setpoint_timeout(self, device_id: str, minutes: int) -> bool:
+        """Set regulator mode timer in minutes (0 = off) for DITRA-HEAT-E-RS1."""
+        data = {ATTR_PWM_SETPOINT_TIMEOUT: minutes}
+        _LOGGER.debug("floor_setpoint_timeout.data = %s", data)
         return await self.async_set_device_attributes(device_id, data)
 
     async def async_set_early_start(self, device_id: str, start) -> bool:
@@ -2320,7 +2360,7 @@ class Neviweb130Client:
         await self._increment()
         session = await self.session
 
-        url = DEVICE_DATA_URL + str(device_id) + "/attribute"
+        url = self._device_data_url + str(device_id) + "/attribute"
         _LOGGER.debug("sending device %s attributes with URL: %s", device_id, url)
 
         attempts = 0
@@ -2399,7 +2439,7 @@ class Neviweb130Client:
         await self._increment()
         session = await self.session
 
-        url = NEVIWEB_LOCATION + str(location) + "/mode"
+        url = self._portal_location + str(location) + "/mode"
         _LOGGER.debug("Setting Neviweb status for location %s with URL: %s", location, url)
 
         resp: dict[str, Any] = {}
