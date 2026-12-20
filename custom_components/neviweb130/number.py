@@ -18,7 +18,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import ALL_MODEL, DOMAIN, MODEL_ATTRIBUTES, RISKY_ATTRIBUTES
+from .const import DOMAIN, FULL_MODEL, MODEL_ATTRIBUTES, RISKY_ATTRIBUTES
 from .coordinator import Neviweb130Coordinator
 from .helpers import NamingHelper, create_risky_issue
 
@@ -264,7 +264,10 @@ NUMBER_TYPES: Final[tuple[Neviweb130NumberEntityDescription, ...]] = (
 
 
 def get_attributes_for_model(model):
-    return MODEL_ATTRIBUTES.get(model, {}).get("number", [])
+    """Select entity attributes specific for this model."""
+    result =  MODEL_ATTRIBUTES.get(model, {}).get("number", [])
+    _LOGGER.debug("Number entities found for model %s = %s", model, result)
+    return result
 
 
 def create_attribute_numbers(hass, entry, data, coordinator, device_registry):
@@ -289,7 +292,7 @@ def create_attribute_numbers(hass, entry, data, coordinator, device_registry):
 
         for device_info in gateway_data:
             model = device_info["signature"]["model"]
-            if model not in ALL_MODEL:
+            if model not in FULL_MODEL:
                 continue
 
             device_id = str(device_info["id"])
