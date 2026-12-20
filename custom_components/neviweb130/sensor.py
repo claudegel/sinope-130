@@ -497,7 +497,10 @@ for prefix in RUNTIME_PREFIXES:
 
 
 def get_attributes_for_model(model):
-    return MODEL_ATTRIBUTES.get(model, {}).get("sensor", [])
+    """Select entity attributes specific for this model."""
+    result = MODEL_ATTRIBUTES.get(model, {}).get("sensor", [])
+    _LOGGER.debug("Sensor entities found for model %s = %s", model, result)
+    return result
 
 
 def determine_device_type(model):
@@ -627,7 +630,7 @@ async def create_attribute_sensors(hass, entry, data, coordinator, device_regist
 
         for device_info in gateway_data:
             model = device_info["signature"]["model"]
-            if model not in FULL_MODEL:  # ALL_MODEL
+            if model not in FULL_MODEL:
                 continue
 
             device_id = str(device_info["id"])
