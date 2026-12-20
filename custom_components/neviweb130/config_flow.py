@@ -20,6 +20,8 @@ from homeassistant.helpers import selector
 
 from . import LOG_PATH, async_shutdown
 from .const import (
+    CLOUD_HOSTS,
+    CONF_CLOUD,
     CONF_HOMEKIT_MODE,
     CONF_IGNORE_MIWI,
     CONF_NETWORK,
@@ -59,8 +61,7 @@ from .schema import (
 
 _LOGGER = logging.getLogger(__name__)
 
-HOST = "https://neviweb.com"
-LOGIN_URL = f"{HOST}/api/login"
+CLOUD = "neviweb"
 
 FLOW_SCHEMA = vol.Schema(
     {
@@ -78,6 +79,8 @@ FLOW_SCHEMA = vol.Schema(
         vol.Optional(CONF_STAT_INTERVAL, default=STAT_INTERVAL): vol.All(vol.Coerce(int), vol.Range(min=300, max=1800)),
         vol.Optional(CONF_NOTIFY, default=NOTIFY): vol.In(["nothing", "logging", "notification", "both"]),
         vol.Optional(CONF_SAFE_MODE, default="-"): cv.string,
+        # Cloud for this account, defaults to the global cloud setting
+        vol.Optional(CONF_CLOUD): vol.In(list(CLOUD_HOSTS)),
     }
 )
 
@@ -93,14 +96,26 @@ async def async_validate_email(user: str | None) -> None:
         raise InvalidUserEmail(f"Invalid email format: {user}") from exc
 
 
-async def async_test_connect(user: str | None, passwd: str | None) -> None:
-    """Validate Neviweb connection with supplied parameters."""
+async def async_validate_portal(portal: str | None) -> None:
+    """Validate portal name, neviweb or schluter only."""
+    if portal is None:
+        raise InvalidPortal("Empty portal name")
+
+    if portal not in CLOUD_HOSTS.values:
+        raise InvalidPortal("Wrong portal name")
+
+
+async def async_test_connect(user: str | None, passwd: str | None, portal: str | None = CLOUD) -> None:
+    """Validate Cloud connection with supplied parameters (Neviweb or Schluter)."""
     data = {
         "username": user,
         "password": passwd,
-        "interface": "neviweb",
+        "interface": portal,
         "stayConnected": 0,
     }
+
+    host = CLOUD_HOSTS[portal]
+    login_url = f"{host}/api/login"
 
     timeout = aiohttp.ClientTimeout(total=30)
     _LOGGER.debug("Using timeout: %s", timeout.total)
@@ -108,7 +123,7 @@ async def async_test_connect(user: str | None, passwd: str | None) -> None:
     async with aiohttp.ClientSession() as session:
         try:
             async with session.post(
-                LOGIN_URL,
+                login_url,
                 json=data,
                 cookies=None,
                 allow_redirects=False,
@@ -123,6 +138,7 @@ async def async_test_connect(user: str | None, passwd: str | None) -> None:
 
 async def async_validate_input(data: dict[str, Any]) -> dict[str, Any]:
     """Validate the user input configuration."""
+    portal = data.get(CONF_CLOUD)
     prefi = data.get(CONF_PREFIX)
     user: str | None = data.get(CONF_USERNAME)
     passwd: str | None = data.get(CONF_PASSWORD)
@@ -136,19 +152,21 @@ async def async_validate_input(data: dict[str, Any]) -> dict[str, Any]:
     notif = data.get(CONF_NOTIFY)
     safe = data.get(CONF_SAFE_MODE)
 
+    await async_validate_portal(portal)
     await async_validate_email(user)
 
     try:
-        await async_test_connect(user, passwd)
-        _LOGGER.debug("Test of Neviweb connection successful...")
+        await async_test_connect(user, passwd, portal)
+        _LOGGER.debug("Test of %s connection successful...", portal)
     except CannotConnect as exc:
-        _LOGGER.debug("Error in Neviweb test connection, check email and password...")
+        _LOGGER.debug("Error in %s test connection, check email and password...", portal)
         raise CannotConnect(str(exc)) from exc
     except PyNeviweb130Error as exc:
-        _LOGGER.debug("Network error during Neviweb test connection")
+        _LOGGER.debug("Network error during %s test connection", portal)
         raise exc
 
     return {
+        CONF_CLOUD: portal,
         CONF_PREFIX: prefi,
         CONF_USERNAME: user,
         CONF_PASSWORD: passwd,
@@ -177,6 +195,7 @@ class Neviweb130ConfigFlow(ConfigFlow, domain=DOMAIN):
         """Initialise Neviweb130 config flow."""
         _LOGGER.info(STARTUP_MESSAGE)
 
+        self.cloud = None
         self.username = None
         self.password = None
         self.network = None
@@ -210,6 +229,8 @@ class Neviweb130ConfigFlow(ConfigFlow, domain=DOMAIN):
                 info = await async_validate_input(user_input)
             except InvalidUserEmail:
                 errors["base"] = "invalid_user_email"
+            except InvalidPortal:
+                errors["base"] = "invalid_portal_name"
             except CannotConnect:
                 errors["base"] = "cannot_connect"
             except (vol.MultipleInvalid, vol.ValueInvalid):
@@ -218,6 +239,7 @@ class Neviweb130ConfigFlow(ConfigFlow, domain=DOMAIN):
                 _LOGGER.exception("Unexpected exception")
                 errors["base"] = "unknown"
             if info is not None and not errors:
+                user_input[CONF_CLOUD] = info[CONF_CLOUD]
                 user_input[CONF_PREFIX] = info[CONF_PREFIX]
                 user_input[CONF_USERNAME] = info[CONF_USERNAME]
                 user_input[CONF_PASSWORD] = info[CONF_PASSWORD]
@@ -346,11 +368,11 @@ class Neviweb130ConfigFlow(ConfigFlow, domain=DOMAIN):
                 # Close active session
                 session_manager = entry_data.get("session")
                 if session_manager:
-                    _LOGGER.debug("Closing active Neviweb session before restart")
+                    _LOGGER.debug("Closing active session before restart")
                     try:
                         await session_manager.close_session()
                     except Exception:
-                        _LOGGER.exception("Error while closing Neviweb session")
+                        _LOGGER.exception("Error while closing session")
 
                 # Notify user that Neviweb130 has been reloaded
                 msg = await translate_error(self.hass, "configuration_reloaded")
@@ -404,6 +426,7 @@ class Neviweb130ConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_SAFE_MODE,
                     default=reconfigure_entry.data.get(CONF_SAFE_MODE, DEFAULT_SAFE_MODE),
                 ): cv.string,
+                vol.Optional(CONF_CLOUD, default=CLOUD): cv.string,
             }
         )
 
@@ -671,6 +694,10 @@ class Neviweb130OptionsFlowHandler(config_entries.OptionsFlow):
 
 class InvalidUserEmail(exceptions.HomeAssistantError):
     """Error to indicate invalid email specified."""
+
+
+class InvalidPortal(exceptions.HomeAssistantError):
+    """Error to indicate invalid portal specified."""
 
 
 class CannotConnect(exceptions.HomeAssistantError):
