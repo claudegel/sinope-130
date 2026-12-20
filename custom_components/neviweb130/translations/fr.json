@@ -6,6 +6,7 @@
         "title": "Neviweb130: gestion Sinopé Zigbee et Wi-Fi.",
         "description": "Entrer les informations pour la connexion à Neviweb: nom d'utilisateur (courriel), mot de passe, emplacements (utiliser les champs emplacement, emplacement 2 et emplacement 3 si vous avez plusieurs emplacements ou laissez vide pour qu'ils soient détectés automatiquement), (mettre _ pour ne pas détecter), Intervalle de scan, support pour Homekit, intervalle de stats, notifications et safe_mode.\n(* = requis), Cliquez sur le bouton ? pour l’aide et documentation.",
         "data": {
+          "cloud": "Nom du portail, neviweb ou schluter.",
           "prefix": "Compte Neviweb, optionel pour le premier compte.",
           "username": "Courriel pour Neviweb",
           "password": "Mot de passe pour Neviweb",
@@ -24,6 +25,7 @@
         "title": "Neviweb130: reconfiguration.",
         "description": "Modifier les informations pour la connexion à Neviweb: nom d'utilisateur (courriel), mot de passe, emplacements (utiliser les champs emplacement, emplacement 2 et emplacement 3 si vous avez plusieurs emplacements ou laissez vide pour qu'ils soient détectés automatiquement), (mettre _ pour ne pas détecter), Intervalle de scan, support pour Homekit, intervalle de stats, notifications et safe_mode.\n(* = requis), Cliquez sur le bouton ? pour l’aide et documentation.",
         "data": {
+          "cloud": "Nom du portail, neviweb ou schluter.",
           "prefix": "Compte Neviweb, requis pour tous les comptes, défini comme 'default' pour le premier.",
           "username": "Courriel pour Neviweb",
           "password": "Mot de passe pour Neviweb",
@@ -48,6 +50,7 @@
       "bad_data_entry": "Vérifiez les informations entrées, il y a des erreurs.",
       "bad_network_name": "Le nom d'emplacement ne peut contenir de caractères accentués.",
       "cannot_connect": "Le test de connection à neviweb a échoué, vérifier le courriel et le mot de passe.",
+      "invalid_portal_name": "Le nom du portail doit être parmis: neviweb ou schluter.",
       "invalid_user_email": "Le courriel fournit est invalide.",
       "unknown": "[%key:common::config_flow::error::unknown%]",
       "empty_folder": "Le dossier ne peut pas être vide.",
@@ -347,6 +350,21 @@
       },
       "min_temp": {
         "name": "Consigne Minimum"
+      },
+      "pwm_floor_sensor_offset": {
+        "name": "Étalonnage Sonde Plancher"
+      },
+      "pwm_floor_setpoint": {
+        "name": "Consigne de Plancher"
+      },
+      "pwm_floor_setpoint_max": {
+        "name": "Consigne Maximale du Plancher"
+      },
+      "pwm_floor_setpoint_min": {
+        "name": "Consigne Minimale du Plancher"
+      },
+      "pwm_floor_setpoint_timeout": {
+        "name": "Délai d'expiration Consigne"
       },
       "setpoint_away": {
         "name": "Consigne en Absence"
