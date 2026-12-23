@@ -672,8 +672,14 @@
       "cool_stage2_hourly_total_count": {
         "name": "refroidissement étape 2 décompte horaire total"
       },
+      "daily_flow": {
+        "name": "Consommation d'eau du jour en cours"
+      },
       "daily_flow_count": {
         "name": "Débit quotidien"
+      },
+      "daily_kwh": {
+        "name": "Énergie du jour en cours"
       },
       "daily_kwh_count": {
         "name": "Énergie quotidienne"
@@ -711,8 +717,14 @@
       "heat_stage2_hourly_total_count": {
         "name": "Chaufage Étape 2 décompte horaire total"
       },
+      "hourly_flow": {
+        "name": "Consommation d'eau de la dernière heure"
+      },
       "hourly_flow_count": {
         "name": "Débit Horaire"
+      },
+      "hourly_kwh": {
+        "name": "Énergie de la dernière heure"
       },
       "hourly_kwh_count": {
         "name": "Énergie Horaire"
@@ -720,8 +732,14 @@
       "humidity": {
         "name": "Humidité"
       },
+      "monthly_flow": {
+        "name": "Consommation d'eau du mois en cours"
+      },
       "monthly_flow_count": {
         "name": "Débit Mensuel"
+      },
+      "monthly_kwh": {
+        "name": "Énergie du mois en cours"
       },
       "monthly_kwh_count": {
         "name": "Énergie Mensuelle"
