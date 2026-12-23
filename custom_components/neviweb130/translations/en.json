@@ -422,6 +422,13 @@
           "fs4222": "FS4222"
         }
       },
+      "flow_unit": {
+        "name": "Flow Unit",
+        "state": {
+          "L": "Liter",
+          "m³": "Cubic Meter"
+        }
+      },
       "fuel_alert": {
         "name": "Fuel Alert"
       },
