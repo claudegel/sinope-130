@@ -310,6 +310,7 @@ FLOOR_MODE = ["airByFloor", "roomByFloor", "floor"]
 FLOW_DURATION = list(HA_TO_NEVIWEB_DURATION.keys())
 FLOW_MODEL = list(HA_TO_NEVIWEB_FLOW.keys())
 FLOW_OPTION = list(HA_TO_NEVIWEB_OPTION.keys())
+FLOW_UNIT = ["L", "m³"]
 FUEL_LIST = ["propane", "oil"]
 FULL_SWING = ["swingFullRange"]
 FULL_SWING_OFF = ["off"]
