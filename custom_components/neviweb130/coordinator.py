@@ -135,6 +135,7 @@ from .const import (
     ATTR_WATER_TEMP_MIN,
     ATTR_WIFI_KEYPAD,
     CONF_SAFE_MODE,
+    DOMAIN,
     EXPOSED_ATTRIBUTES,
     HAVE_BEDROOM_BACKLIGHT,
     MODE_AUTO_BYPASS,
@@ -2490,12 +2491,21 @@ class Neviweb130Coordinator(DataUpdateCoordinator):
         if device not in self._devices:
             self._devices.append(device)
 
+            if getattr(device, "_have_stat", False):
+                scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
+                if scheduler:
+                    scheduler.register_entity(device)
+
     async def async_initialize(self):
         """Initialize the coordinator."""
         await self.client.async_initialize()
 
     async def stop(self):
         _LOGGER.info("Stopping Neviweb130 Coordinator")
+        scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
+        if scheduler:
+            for dev in self._devices:
+                scheduler.unregister_entity(dev)
         await self.client.async_stop()
         _LOGGER.info("All aiohttp.ClientSession instances closed")
 
