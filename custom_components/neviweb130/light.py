@@ -23,7 +23,6 @@ import time
 from threading import Lock
 from typing import Any, Mapping, override
 
-import homeassistant.util.dt as dt_util
 from homeassistant.components.light import ATTR_BRIGHTNESS, ATTR_BRIGHTNESS_PCT, ColorMode, LightEntity
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.sensor import SensorStateClass
@@ -70,13 +69,12 @@ from .const import (
     SERVICE_SET_WATTAGE,
     VERSION,
 )
-from .devices import save_devices
 from .helpers import (
     NamingHelper,
     async_notify_critical,
     async_notify_once_or_update,
     async_safe_get_device_attributes,
-    safe_number,
+    async_update_device_energy_stats,
     translate_error,
 )
 from .schema import (
@@ -139,8 +137,6 @@ async def async_setup_entry(
     """Set up the neviweb130 light."""
     data = hass.data[DOMAIN][entry.entry_id]
 
-    data["conf_dir"] = hass.data[DOMAIN]["conf_dir"]
-    data["device_dict"] = hass.data[DOMAIN]["device_dict"]
     config_prefix = data["prefix"]
 
     if "neviweb130_client" not in data:
@@ -474,42 +470,6 @@ def lock_to_ha(lock):
     return None
 
 
-def retrieve_data(id, device_dict, data) -> int | None:
-    """Retrieve device stat data from device_dict."""
-    device_data = device_dict.get(id)
-    if device_data:
-        _LOGGER.debug("Retrieve concumption data for id=%s data=%s", id, device_data)
-        return device_data[data]  # 1 ou 2
-    else:
-        # Set defaults if device not found
-        _LOGGER.debug("Retrieve data for %s not found", id)
-        return 0 if data == 1 else None
-
-
-async def save_data(id, device_dict, data, mark, conf_dir):
-    """Save stat data for one device in the device_dict."""
-    entry = device_dict.get(id)
-    if entry is None or not isinstance(entry, list) or len(entry) < 3:
-        _LOGGER.warning(f"Invalid entry for {id}: {entry}")
-        return
-    _LOGGER.debug(f"Device {id} data before update: {entry}")
-    entry[1] = data
-    entry[2] = mark
-    await save_devices(conf_dir, device_dict)
-    _LOGGER.debug(f"Device {id} data updated: {entry}")
-
-
-async def async_add_data(conf_dir, device_dict, id, data, mark):
-    """Add new device stat data in the device_dict."""
-    if id in device_dict:
-        _LOGGER.debug("Device already exist in device_dict %s", id)
-        await save_data(id, device_dict, data, mark, conf_dir)
-        return
-    device_dict[id] = [id, data, mark]
-    await save_devices(conf_dir, device_dict)  # Persist changes
-    _LOGGER.debug("Data added for %s", id)
-
-
 class Neviweb130Light(CoordinatorEntity, LightEntity):
     """Implementation of a neviweb light, SW2500ZB, SW2500ZB-G2."""
 
@@ -521,8 +481,7 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
         self._attr_unit_class = "energy"
         self._attr_statistic_mean_type = StatisticMeanType.ARITHMETIC
 
-        self._conf_dir = data["conf_dir"]
-        self._device_dict = data["device_dict"]
+        self._stats_store = data.get("stats_store") or coordinator.hass.data[DOMAIN]["stats_store"]
         self._device = device_info
         self._name = name
         self._sku = sku
@@ -551,31 +510,31 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
         self._is_wifi: bool = False
         self._active: bool = True
         self._brightness_pct = 0
-        self._daily_kwh_count: float = 0.0
+        self._daily_kwh_count: float = initial_stats["daily_kwh_count"]
         self._double_up = None
-        self._energy_stat_time = time.time() - 1500
         self._error_code = None
-        self._have_stat: bool = True
-        self._hour_kwh: float = 0.0
-        self._hourly_kwh_count: float = 0.0
+        self._have_stat: bool = (
+            self._is_light or self._is_dimmer or self._is_new_dimmer
+        )
+        initial_stats = self._stats_store.get_device(self._id)
+        self._hour_kwh: float = initial_stats["hour_kwh"]
+        self._hourly_kwh_count: float = initial_stats["hourly_kwh_count"]
         self._intensity_min = None
         self._keypad = None
         self._led_off_color = "0,0,0"
         self._led_off_intensity = 20
         self._led_on_color = "0,0,0"
         self._led_on_intensity = 50
-        raw_mark = retrieve_data(self._id, self._device_dict, 2)
-        self._mark: str | float | int | None = raw_mark
-        self._marker: str | float | None = None
-        self._month_kwh: float = 0.0
-        self._monthly_kwh_count: float = 0.0
+        self._mark: str | None = initial_stats["marker"]
+        self._month_kwh: float = initial_stats["month_kwh"]
+        self._monthly_kwh_count: float = initial_stats["monthly_kwh_count"]
         self._onoff = None
         self._phase_control = None
         self._rssi = None
         self._snooze: float = 0.0
         self._timer: str | None = "off"
-        self._today_kwh: float = 0.0
-        self._total_kwh_count: float = float(retrieve_data(self._id, self._device_dict, 1) or 0.0)
+        self._today_kwh: float = initial_stats["today_kwh"]
+        self._total_kwh_count: float = initial_stats["total_kwh_count"]
         self._wattage = 0
         self._wattage_status = None
 
@@ -690,8 +649,7 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
                     )
             else:
                 await self.async_log_error(device_data["error"]["code"])
-            if self._is_light:
-                await self.async_do_stat(start)
+
         else:
             if time.time() - self._snooze > SNOOZE_TIME:
                 self._active = True
@@ -754,27 +712,46 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
 
     @property
     def total_kwh_count(self):
+        """Return total energy cosumed."""
         if self._total_kwh_count is not None:
             return self._total_kwh_count
         return None
 
     @property
     def monthly_kwh_count(self):
+        """Return monthly energy consumed."""
         if self._monthly_kwh_count is not None:
             return self._monthly_kwh_count
         return None
 
     @property
     def daily_kwh_count(self):
+        """Return daily energy consumed."""
         if self._daily_kwh_count is not None:
             return self._daily_kwh_count
         return None
 
     @property
     def hourly_kwh_count(self):
+        """Return hourly energy consumed."""
         if self._hourly_kwh_count is not None:
             return self._hourly_kwh_count
         return None
+
+    @property
+    def hourly_kwh(self) -> float | None:
+        """Return energy consumed during the last completed hour."""
+        return self._hour_kwh
+
+    @property
+    def daily_kwh(self) -> float | None:
+        """Return energy consumed during the current day."""
+        return self._today_kwh
+
+    @property
+    def monthly_kwh(self) -> float | None:
+        """Return energy consumed during the current month."""
+        return self._month_kwh
 
     @property
     def led_on_intensity(self):
@@ -978,102 +955,31 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
         await self._client.async_set_double_up(value["id"], value["double"])
         self._double_up = value["double"]
 
-    async def async_do_stat(self, start):
-        """Get device energy statistic."""
-        if start - self._energy_stat_time > self._stat_interval and self._energy_stat_time != 0:
-            today = dt_util.utcnow().date()
-            current_month = today.month
-            device_monthly_stats = await self._client.async_get_device_monthly_stats(self._id, False)
-            # _LOGGER.debug("%s device_monthly_stats = %s", self._name, device_monthly_stats)
-            if device_monthly_stats is not None and len(device_monthly_stats) > 1:
-                n = len(device_monthly_stats)
-                monthly_kwh_count = 0.0
-                k = 0
-                while k < n:
-                    monthly_kwh_count += safe_number(device_monthly_stats[k]["period"]) / 1000
-                    k += 1
-                self._monthly_kwh_count = round(monthly_kwh_count, 3)
-                self._month_kwh = round(safe_number(device_monthly_stats[n - 1]["period"]) / 1000, 3)
-                dt_month = dt_util.parse_datetime(device_monthly_stats[n - 1]["date"])
-                if dt_month is not None:
-                    dt_month = dt_util.as_local(dt_month)
-                    _LOGGER.debug("stat month = %s", dt_month.month)
-                else:
-                    _LOGGER.debug("stat month = unknown (invalid date from Neviweb)")
-            else:
-                self._month_kwh = 0.0
-                msg = await translate_error(self.hass, "no_stat", param="monthly", name=self._name)
-                _LOGGER.warning(msg)
-            device_daily_stats = await self._client.async_get_device_daily_stats(self._id, False)
-            # _LOGGER.debug("%s device_daily_stats = %s", self._name, device_daily_stats)
-            if device_daily_stats is not None and len(device_daily_stats) > 1:
-                n = len(device_daily_stats)
-                daily_kwh_count = 0.0
-                k = 0
-                while k < n:
-                    dt = dt_util.parse_datetime(device_daily_stats[k]["date"])
-                    if dt and dt_util.as_utc(dt).month == current_month:
-                        daily_kwh_count += safe_number(device_daily_stats[k]["period"]) / 1000
-                    k += 1
-                self._daily_kwh_count = round(daily_kwh_count, 3)
-                self._today_kwh = round(safe_number(device_daily_stats[n - 1]["period"]) / 1000, 3)
-                dt_day = dt_util.parse_datetime(device_daily_stats[n - 1]["date"])
-                if dt_day is not None:
-                    dt_day = dt_util.as_local(dt_day)
-                    _LOGGER.debug("stat day = %s", dt_day.day)
-                else:
-                    _LOGGER.debug("stat day = unknown (invalid date from Neviweb)")
-            else:
-                self._today_kwh = 0.0
-                msg = await translate_error(self.hass, "no_stat", param="daily", name=self._name)
-                _LOGGER.warning(msg)
-            device_hourly_stats = await self._client.async_get_device_hourly_stats(self._id, False)
-            # _LOGGER.debug("%s device_hourly_stats = %s", self._name, device_hourly_stats)
-            if device_hourly_stats is not None and len(device_hourly_stats) > 1:
-                n = len(device_hourly_stats)
-                hourly_kwh_count = 0.0
-                k = 0
-                while k < n:
-                    dt = dt_util.parse_datetime(device_hourly_stats[k]["date"])
-                    if dt and dt_util.as_utc(dt).date() == today:
-                        hourly_kwh_count += safe_number(device_hourly_stats[k]["period"]) / 1000
-                    k += 1
-                self._hourly_kwh_count = round(hourly_kwh_count, 3)
-                self._hour_kwh = round(safe_number(device_hourly_stats[n - 1]["period"]) / 1000, 3)
-                self._marker = device_hourly_stats[n - 1]["date"]
-                dt_hour = dt_util.parse_datetime(device_hourly_stats[n - 1]["date"])
-                if dt_hour is not None:
-                    dt_hour = dt_util.as_local(dt_hour)
-                    _LOGGER.debug("stat hour = %s", dt_hour.hour)
-                else:
-                    _LOGGER.debug("stat hour = unknown (invalid date from Neviweb)")
-            else:
-                self._hour_kwh = 0.0
-                msg = await translate_error(self.hass, "no_stat", param="hourly", name=self._name)
-                _LOGGER.warning(msg)
-            if self._total_kwh_count == 0.0:
-                self._total_kwh_count = round(
-                    self._monthly_kwh_count + self._daily_kwh_count + self._hourly_kwh_count,
-                    3,
-                )
-                await async_add_data(
-                    self._conf_dir,
-                    self._device_dict,
-                    self._id,
-                    self._total_kwh_count,
-                    self._marker,
-                )
-                self.async_write_ha_state()
-                self._mark = self._marker
-            else:
-                if self._marker != self._mark:
-                    self._total_kwh_count += round(self._hour_kwh, 3)
-                    await save_data(self._id, self._device_dict, self._total_kwh_count, self._marker, self._conf_dir)
-                    self._mark = self._marker
-            _LOGGER.debug("Device dict updated: %s", self._device_dict)
-            self._energy_stat_time = time.time()
-        if self._energy_stat_time == 0:
-            self._energy_stat_time = start
+    async def async_do_stat(self) -> None:
+        """Get device energy statistic (triggered sequentially at HH:10)."""
+        if not self._have_stat:
+            return
+
+        stats = await async_update_device_energy_stats(
+            hass=self.hass,
+            stats_store=self._stats_store,
+            client=self._client,
+            device_id=self._id,
+            device_name=self._name,
+            sku=self._sku,
+            is_hc=False,
+        )
+
+        self._total_kwh_count = stats["total_kwh_count"]
+        self._monthly_kwh_count = stats["monthly_kwh_count"]
+        self._daily_kwh_count = stats["daily_kwh_count"]
+        self._hourly_kwh_count = stats["hourly_kwh_count"]
+        self._month_kwh = stats["month_kwh"]
+        self._today_kwh = stats["today_kwh"]
+        self._hour_kwh = stats["hour_kwh"]
+        self._mark = stats["marker"]
+
+        self.async_write_ha_state()
 
     async def async_log_error(self, error_data):
         """Send error message to LOG."""
@@ -1332,8 +1238,7 @@ class Neviweb130Dimmer(Neviweb130Light):
                     )
             else:
                 await self.async_log_error(device_data["error"]["code"])
-            if self._is_dimmer:
-                await self.async_do_stat(start)
+
         else:
             if time.time() - self._snooze > SNOOZE_TIME:
                 self._active = True
@@ -1502,8 +1407,7 @@ class Neviweb130NewDimmer(Neviweb130Light):
                     )
             else:
                 await self.async_log_error(device_data["error"]["code"])
-            if self._is_new_dimmer:
-                await self.async_do_stat(start)
+
         else:
             if time.time() - self._snooze > SNOOZE_TIME:
                 self._active = True
