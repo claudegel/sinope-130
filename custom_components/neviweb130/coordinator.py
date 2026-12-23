@@ -1767,6 +1767,39 @@ class Neviweb130Client:
         _LOGGER.debug("Flowmeter alarm disable timer.data = %s", data)
         return await self.async_set_device_attributes(device_id, data)
 
+    async def async_set_flow_unit(self, device_id: str | int, unit: str) -> bool:
+        """Set local flow unit ('L' or 'm³') for a valve without calling Neviweb API."""
+        dev_key = str(device_id)
+        stats_store = self._hass.data.get(DOMAIN, {}).get("stats_store")
+        if stats_store:
+            stats_store.set_device_flow_unit(dev_key, unit)
+
+        # Mettre à jour l'objet valve et coordinator.data immédiatement
+        for entry_data in self._hass.data.get(DOMAIN, {}).values():
+            if isinstance(entry_data, dict) and "coordinator" in entry_data:
+                coord = entry_data["coordinator"]
+                for dev in coord._devices:
+                    if str(getattr(dev, "id", "")) == dev_key:
+                        dev._flow_unit = unit
+                        if coord.data and dev_key in coord.data:
+                            coord.data[dev_key]["flow_unit"] = unit
+                            for attr in (
+                                "total_flow_count",
+                                "monthly_flow_count",
+                                "daily_flow_count",
+                                "hourly_flow_count",
+                                "monthly_flow",
+                                "daily_flow",
+                                "hourly_flow",
+                            ):
+                                val = getattr(dev, attr, None)
+                                if val is not None:
+                                    coord.data[dev_key][attr] = val
+                        coord.async_set_updated_data(coord.data)
+                        dev.async_write_ha_state()
+                        return True
+        return True
+
     async def async_set_led_indicator(self, device_id: str, state: int, color: str) -> bool:
         """Set device led indicator color for on and off state."""
         color = color_to_rgb(color)
