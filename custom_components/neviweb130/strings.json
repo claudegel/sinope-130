@@ -766,7 +766,7 @@
         }
       },
       "hourly_kwh": {
-        "name": "Last hour energy"
+        "name": "Last hour energy",
         "state": {
           "total": "Total"
         }
