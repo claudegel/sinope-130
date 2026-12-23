@@ -2426,6 +2426,19 @@ class Neviweb130DeviceAttributeSensor(CoordinatorEntity[Neviweb130Coordinator], 
         return self.entity_description.icon
 
     @property
+    def native_unit_of_measurement(self) -> str | None:
+        """Return dynamic volume unit (L or m³) for valve water sensors."""
+        if self.entity_description.key in WATER_STAT_SENSORS:
+            dev_obj = next(
+                (d for d in self.coordinator._devices if str(getattr(d, "id", "")) == self._device_id),
+                None,
+            )
+            if dev_obj and getattr(dev_obj, "_flow_unit", "m³") == "L":
+                return UnitOfVolume.LITERS
+            return UnitOfVolume.CUBIC_METERS
+        return super().native_unit_of_measurement
+
+    @property
     def entity_picture(self):
         key = self.entity_description.key
 
