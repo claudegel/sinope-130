@@ -34,6 +34,7 @@ def default_device_stats(
         "month_kwh": 0.0,
         "today_kwh": 0.0,
         "hour_kwh": 0.0,
+        "flow_unit": "L",
     }
 
 
@@ -52,6 +53,12 @@ class NeviwebDeviceStatsStore:
     def devices(self) -> dict[str, dict[str, Any]]:
         """Return all stored device stats."""
         return self._data
+
+    def set_device_flow_unit(self, device_id: str | int, unit: str) -> None:
+        """Persist the user's preferred flow unit ('L' or 'm³') for a valve."""
+        stats = self.get_device(device_id, create=True)
+        stats["flow_unit"] = unit
+        self.schedule_save()
 
     async def async_load(self) -> dict[str, dict[str, Any]]:
         """Load stats from HA Store, migrating legacy neviweb130.json if present."""
