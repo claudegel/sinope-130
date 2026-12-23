@@ -422,6 +422,13 @@
           "fs4222": "FS4222"
         }
       },
+      "flow_unit": {
+        "name": "Unité du débitmètre",
+        "state": {
+          "L": "Litre",
+          "m³": "Mètre Cube"
+        }
+      },
       "fuel_alert": {
         "name": "Alerte Carburant"
       },
