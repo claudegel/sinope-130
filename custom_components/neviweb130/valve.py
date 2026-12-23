@@ -554,6 +554,7 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         self._battery_status = None
         self._battery_voltage = 0
         initial_stats = self._stats_store.get_device(self._id)
+        self._flow_unit: str = initial_stats.get("flow_unit", "L")
         self._daily_kwh_count: float = initial_stats["daily_kwh_count"]
         self._flowmeter_alarm_length = None
         self._flowmeter_alert_delay: str | None = None
@@ -731,6 +732,15 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         return VALVE_TYPES.get(self._device_type, (None, None, None, None, None))[4]
 
     @property
+    def flow_unit(self) -> str:
+        """Return selected flow unit ('L' or 'm³')."""
+        return self._flow_unit
+
+    @property
+    def _flow_factor(self) -> float:
+        return 1000.0 if self._flow_unit == "L" else 1.0
+
+    @property
     def is_open(self):
         """Return current operation i.e. OPEN, CLOSED."""
         return self._onoff != MODE_OFF
@@ -821,44 +831,44 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
     def total_flow_count(self):
         """Return total water volume cosumed."""
         if self._total_kwh_count is not None:
-            return self._total_kwh_count
+            return round(self._total_kwh_count * self._flow_factor, 3)
         return None
 
     @property
     def monthly_flow_count(self):
         """Return monthly water volume consumed."""
         if self._monthly_kwh_count is not None:
-            return self._monthly_kwh_count
+            return round(self._monthly_kwh_count * self._flow_factor, 3)
         return None
 
     @property
     def daily_flow_count(self):
         """Return daily water volume consumed."""
         if self._daily_kwh_count is not None:
-            return self._daily_kwh_count
+            return round(self._daily_kwh_count * self._flow_factor, 3)
         return None
 
     @property
     def hourly_flow_count(self):
         """Return hourly water volume consumed."""
         if self._hourly_kwh_count is not None:
-            return self._hourly_kwh_count
+            return round(self._hourly_kwh_count * self._flow_factor, 3)
         return None
 
     @property
     def hourly_flow(self) -> float | None:
         """Return water volume consumed during the last completed hour."""
-        return self._hour_kwh
+        return round(self._hour_kwh * self._flow_factor, 3)
 
     @property
     def daily_flow(self) -> float | None:
         """Return water volume consumed during the current day."""
-        return self._today_kwh
+        return round(self._today_kwh * self._flow_factor, 3)
 
     @property
     def monthly_flow(self) -> float | None:
         """Return water volume consumed during the current month."""
-        return self._month_kwh
+        return round(self._month_kwh * self._flow_factor, 3)
 
     @property
     def flowmeter_timer(self):
