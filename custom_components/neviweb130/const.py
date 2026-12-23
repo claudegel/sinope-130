@@ -1671,7 +1671,7 @@ MODEL_ATTRIBUTES = {
             "motor_target",
         ],
         "number": [],
-        "select": [],
+        "select": ["flow_unit"],
         "binary_sensor": [
             "activation",
             "battery_status",
@@ -1714,6 +1714,7 @@ MODEL_ATTRIBUTES = {
             "flow_duration",
             "flow_meter",
             "power_supply",
+            "flow_unit",
         ],
         "binary_sensor": [
             "activation",
@@ -1747,6 +1748,7 @@ MODEL_ATTRIBUTES = {
             "flow_duration",
             "flow_meter",
             "power_supply",
+            "flow_unit",
         ],
         "binary_sensor": [
             "activation",
@@ -1778,6 +1780,7 @@ MODEL_ATTRIBUTES = {
             "flow_duration",
             "flow_meter",
             "power_supply",
+            "flow_unit",
         ],
         "binary_sensor": [
             "activation",
@@ -2023,6 +2026,7 @@ EXPOSED_ATTRIBUTES = [
     "flow_duration",
     "flow_meter",
     "flowmeter_timer",
+    "flow_unit",
     "fuel_alert",
     "gateway_status",
     "gauge_angle",
