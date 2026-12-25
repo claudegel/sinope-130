@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import random
 from datetime import datetime, timedelta
 from functools import partial
 from typing import Any, cast
@@ -474,7 +475,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     request_limit = entry.options.get(CONF_REQUEST_LIMIT, DEFAULT_REQUEST_LIMIT)
     hass.data[DOMAIN][entry.entry_id]["request_limit"] = request_limit
 
-    # Initialiser l'ordonnanceur séquentiel des stats à HH:10 (partagé entre tous les comptes)
+    # Initialiser l'ordonnanceur séquentiel des stats (partagé entre tous les comptes)
     if "stats_scheduler" not in hass.data[DOMAIN]:
         stats_scheduler = NeviwebStatsScheduler(
             hass=hass,
@@ -489,11 +490,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         def _on_hourly_stat_tick(now: datetime) -> None:
             hass.async_create_task(stats_scheduler.async_run_all())
 
+        # Moment aléatoire entre HH:10 et HH:15, choisi à chaque démarrage, pour que les installations
+        # n'interrogent pas toutes Neviweb à la même seconde
+        minute, second = random.randint(10, 14), random.randint(0, 59)
+        _LOGGER.debug("Hourly stats will be updated at HH:%02d:%02d", minute, second)
         hass.data[DOMAIN]["stats_unsub"] = async_track_time_change(
             hass,
             _on_hourly_stat_tick,
-            minute=10,
-            second=0,
+            minute=minute,
+            second=second,
         )
     else:
         stats_scheduler = hass.data[DOMAIN]["stats_scheduler"]
