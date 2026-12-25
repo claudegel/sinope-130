@@ -29,7 +29,6 @@ from .const import (
     CONF_PREFIX,
     CONF_REQUEST_LIMIT,
     CONF_SAFE_MODE,
-    CONF_STAT_INTERVAL,
     CONF_UPDATE_INTERVAL,
     DEFAULT_REQUEST_LIMIT,
     DEFAULT_UPDATE_INTERVAL,
@@ -52,10 +51,7 @@ from .schema import (
     PREFIX,
 )
 from .schema import SAFE_MODE as DEFAULT_SAFE_MODE
-from .schema import (
-    SCAN_INTERVAL_SCHEMA,
-    STAT_INTERVAL,
-)
+from .schema import SCAN_INTERVAL_SCHEMA
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -75,7 +71,6 @@ FLOW_SCHEMA = vol.Schema(
         ),
         vol.Optional(CONF_HOMEKIT_MODE, default=HOMEKIT_MODE): cv.boolean,
         vol.Optional(CONF_IGNORE_MIWI, default=IGNORE_MIWI): cv.boolean,
-        vol.Optional(CONF_STAT_INTERVAL, default=STAT_INTERVAL): vol.All(vol.Coerce(int), vol.Range(min=300, max=1800)),
         vol.Optional(CONF_NOTIFY, default=NOTIFY): vol.In(["nothing", "logging", "notification", "both"]),
         vol.Optional(CONF_SAFE_MODE, default="-"): cv.string,
     }
@@ -132,7 +127,6 @@ async def async_validate_input(data: dict[str, Any]) -> dict[str, Any]:
     homekit = data.get(CONF_HOMEKIT_MODE)
     ignore = data.get(CONF_IGNORE_MIWI)
     scan = data.get(CONF_SCAN_INTERVAL)
-    stat = data.get(CONF_STAT_INTERVAL)
     notif = data.get(CONF_NOTIFY)
     safe = data.get(CONF_SAFE_MODE)
 
@@ -158,7 +152,6 @@ async def async_validate_input(data: dict[str, Any]) -> dict[str, Any]:
         CONF_HOMEKIT_MODE: homekit,
         CONF_IGNORE_MIWI: ignore,
         CONF_SCAN_INTERVAL: scan,
-        CONF_STAT_INTERVAL: stat,
         CONF_NOTIFY: notif,
         CONF_SAFE_MODE: safe,
     }
@@ -185,7 +178,6 @@ class Neviweb130ConfigFlow(ConfigFlow, domain=DOMAIN):
         self.scan_interval = 480
         self.homekit_mode = False
         self.ignore_miwi = False
-        self.stat_interval = 1800
         self.notify = "both"
         self.prefix = ""
         self.safe_mode = "-"
@@ -227,7 +219,6 @@ class Neviweb130ConfigFlow(ConfigFlow, domain=DOMAIN):
                 user_input[CONF_HOMEKIT_MODE] = info[CONF_HOMEKIT_MODE]
                 user_input[CONF_IGNORE_MIWI] = info[CONF_IGNORE_MIWI]
                 user_input[CONF_SCAN_INTERVAL] = info[CONF_SCAN_INTERVAL]
-                user_input[CONF_STAT_INTERVAL] = info[CONF_STAT_INTERVAL]
                 user_input[CONF_NOTIFY] = info[CONF_NOTIFY]
                 user_input[CONF_SAFE_MODE] = info[CONF_SAFE_MODE]
 
@@ -393,10 +384,6 @@ class Neviweb130ConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_IGNORE_MIWI,
                     default=reconfigure_entry.data.get(CONF_IGNORE_MIWI, False),
                 ): cv.boolean,
-                vol.Optional(
-                    CONF_STAT_INTERVAL,
-                    default=reconfigure_entry.data[CONF_STAT_INTERVAL],
-                ): vol.All(vol.Coerce(int), vol.Range(min=300, max=1800)),
                 vol.Optional(CONF_NOTIFY, default=reconfigure_entry.data[CONF_NOTIFY]): vol.In(
                     ["nothing", "logging", "notification", "both"]
                 ),
