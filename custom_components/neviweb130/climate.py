@@ -4742,7 +4742,7 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
         self._temp_display_status = None
         self._interlock_id = None
         self._interlock_partner = None
-        self._have_stat = False
+        self._have_stat = self._device_model != "343"  # no statistics known for THEWF01
 
     @override
     async def async_update(self) -> None:
@@ -4984,7 +4984,6 @@ class Neviweb130ColorWifiThermostat(Neviweb130Thermostat):
         self._room_temp_error = None
         self._target_temp_away = None
         self._temp_display_status = None
-        self._have_stat = False
 
     @override
     async def async_update(self) -> None:
