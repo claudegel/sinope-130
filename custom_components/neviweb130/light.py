@@ -20,8 +20,9 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Mapping
 from threading import Lock
-from typing import Any, Mapping, override
+from typing import Any, override
 
 from homeassistant.components.light import ATTR_BRIGHTNESS, ATTR_BRIGHTNESS_PCT, ColorMode, LightEntity
 from homeassistant.components.recorder.models import StatisticMeanType
@@ -516,9 +517,7 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
         self._daily_kwh_count: float = initial_stats["daily_kwh_count"]
         self._double_up = None
         self._error_code = None
-        self._have_stat: bool = (
-            self._is_light or self._is_dimmer or self._is_new_dimmer
-        )
+        self._have_stat: bool = self._is_light or self._is_dimmer or self._is_new_dimmer
         self._hour_kwh: float = initial_stats["hour_kwh"]
         self._hourly_kwh_count: float = initial_stats["hourly_kwh_count"]
         self._intensity_min = None

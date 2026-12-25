@@ -582,8 +582,7 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
 
             if value not in self.options:
                 _LOGGER.warning(
-                    "Invalid select value '%s' received for %s (%s). "
-                    "Valid options are: %s",
+                    "Invalid select value '%s' received for %s (%s). Valid options are: %s",
                     value,
                     self.entity_id,
                     self._attribute,

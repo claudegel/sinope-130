@@ -8,7 +8,6 @@ import os
 from typing import Any
 
 import aiofiles
-
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 
@@ -47,9 +46,7 @@ class NeviwebDeviceStatsStore:
     def __init__(self, hass: HomeAssistant, conf_dir: str | None = None) -> None:
         self.hass = hass
         self._conf_dir = conf_dir or hass.config.path(".storage")
-        self._store: Store[dict[str, dict[str, Any]]] = Store(
-            hass, DEVICE_STATS_STORE_VERSION, DEVICE_STATS_STORE_KEY
-        )
+        self._store: Store[dict[str, dict[str, Any]]] = Store(hass, DEVICE_STATS_STORE_VERSION, DEVICE_STATS_STORE_KEY)
         self._data: dict[str, dict[str, Any]] = {}
 
     @property

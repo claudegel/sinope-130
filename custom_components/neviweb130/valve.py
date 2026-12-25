@@ -28,9 +28,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Mapping
 from enum import StrEnum
 from threading import Lock
-from typing import Any, Mapping, cast, override
+from typing import Any, cast, override
 
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.sensor import SensorDeviceClass

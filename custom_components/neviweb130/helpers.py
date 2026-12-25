@@ -8,8 +8,9 @@ import logging
 import os
 import shutil
 import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any, Callable, Mapping
+from typing import Any
 
 from aiohttp import ClientError
 from homeassistant.components.persistent_notification import DOMAIN as PN_DOMAIN
@@ -577,7 +578,6 @@ async def async_notify_once_or_update(
         title=title,
         notification_id=notification_id,
     )
-    return
 
 
 async def async_notify_throttled(
@@ -851,7 +851,7 @@ def update_runtime_stats(obj, device_stats: dict, modes: dict[str, str], prefix:
 
             # Convert timestamp UTC → local
             ts_utc = datetime.datetime.strptime(last_entry["timestamp"], "%Y-%m-%d %H:%M:%S").replace(
-                tzinfo=datetime.timezone.utc
+                tzinfo=datetime.UTC
             )
             ts_local = dt_util.as_local(ts_utc)
 
@@ -1386,7 +1386,7 @@ def ignore_early_update(
     name: str,
     last_change: float | None,
     attrib: str,
-    data: float | int | str | bool,
+    data: float | str | bool,
 ) -> bool:
     """Return True if attribute update should be ignored because update is too early."""
 
@@ -1494,9 +1494,7 @@ class NeviwebStatsScheduler:
                     await asyncio.sleep(self.delay_between_devices)
 
             coordinators = {
-                getattr(e, "coordinator", None)
-                for e in entities
-                if getattr(e, "coordinator", None) is not None
+                getattr(e, "coordinator", None) for e in entities if getattr(e, "coordinator", None) is not None
             }
             STAT_SYNC_ATTRS = (
                 "total_kwh_count",

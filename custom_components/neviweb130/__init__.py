@@ -54,11 +54,13 @@ from .helpers import (
 )
 
 # Exposed for Home Assistant YAML validation.
-from .schema import CONFIG_SCHEMA  # noqa: F401
+from .schema import (
+    CONFIG_SCHEMA,  # noqa: F401
+    PLATFORMS,
+)
 from .schema import HOMEKIT_MODE as DEFAULT_HOMEKIT_MODE
 from .schema import IGNORE_MIWI as DEFAULT_IGNORE_MIWI
 from .schema import NOTIFY as DEFAULT_NOTIFY
-from .schema import PLATFORMS
 from .schema import PREFIX as DEFAULT_PREFIX
 from .schema import SAFE_MODE as DEFAULT_SAFE_MODE
 from .schema import SCAN_INTERVAL_SCHEMA as DEFAULT_SCAN_INTERVAL
@@ -313,9 +315,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DOMAIN].pop(entry.entry_id)
 
         # Si c'est la dernière entrée active, nettoyer le timer horaire et sauvegarder le Store
-        remaining_entries = [
-            e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id
-        ]
+        remaining_entries = [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id]
         if not remaining_entries:
             if unsub := hass.data[DOMAIN].pop("stats_unsub", None):
                 unsub()

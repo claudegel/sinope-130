@@ -205,7 +205,6 @@ from .const import (
     ATTR_TEMP_OFFSET_HEAT,
     ATTR_TIME,
     ATTR_TIME_FORMAT,
-    ATTR_TYPE,
     ATTR_VALUE,
     ATTR_WATTAGE,
     ATTR_WIFI,
@@ -2878,7 +2877,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
     async def async_set_second_display(self, value):
         """Set thermostat second display between outside and setpoint temperature."""
         if value["display"] == "default" and self._device_model in ("1512", "740"):
-            msg =  await translate_error(
+            msg = await translate_error(
                 self.hass,
                 "unsupported_value",
                 entity=self.entity_id,

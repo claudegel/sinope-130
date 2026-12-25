@@ -19,9 +19,10 @@ from __future__ import annotations
 import datetime
 import logging
 import time
+from collections.abc import Mapping
 from dataclasses import replace
 from threading import Lock
-from typing import Any, Mapping, cast, override
+from typing import Any, cast, override
 
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
@@ -96,8 +97,8 @@ from .const import (
     SERVICE_SET_TANK_HEIGHT,
     SERVICE_SET_TANK_TYPE,
     SIGNAL_EVENTS_CHANGED,
-    SKU_WITHOUT_FLOW_STATS,
     SKU_WITHOUT_ENERGY_STATS,
+    SKU_WITHOUT_FLOW_STATS,
     STATE_WATER_LEAK,
     TH6_MODES_VALUES,
     USAGE_SENSORS,
@@ -571,7 +572,6 @@ SENSOR_TYPES: tuple[Neviweb130SensorEntityDescription, ...] = (
 )
 
 
-
 def usage_sensor_description(key: str, is_water: bool) -> Neviweb130SensorEntityDescription:
     """Describe a usage sensor, for electricity or water.
 
@@ -898,7 +898,12 @@ async def async_setup_entry(
         """Set tank type for fuel tank."""
         sensor = await get_sensor(service)
         if not isinstance(sensor, Neviweb130TankSensor):
-            msg = await translate_error(hass, "cannot_use_entity", entity=sensor.entity_id, service="set_tank_type",)
+            msg = await translate_error(
+                hass,
+                "cannot_use_entity",
+                entity=sensor.entity_id,
+                service="set_tank_type",
+            )
             raise ServiceValidationError(msg)
         value = {"id": sensor.id, "type": service.data[ATTR_TANK_TYPE]}
         await sensor.async_set_tank_type(value)
