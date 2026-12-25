@@ -510,13 +510,13 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
         self._is_wifi: bool = False
         self._active: bool = True
         self._brightness_pct = 0
+        initial_stats = self._stats_store.get_device(self._id)
         self._daily_kwh_count: float = initial_stats["daily_kwh_count"]
         self._double_up = None
         self._error_code = None
         self._have_stat: bool = (
             self._is_light or self._is_dimmer or self._is_new_dimmer
         )
-        initial_stats = self._stats_store.get_device(self._id)
         self._hour_kwh: float = initial_stats["hour_kwh"]
         self._hourly_kwh_count: float = initial_stats["hourly_kwh_count"]
         self._intensity_min = None
