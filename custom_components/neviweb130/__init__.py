@@ -29,7 +29,6 @@ from .const import (
     CONF_PREFIX,
     CONF_REQUEST_LIMIT,
     CONF_SAFE_MODE,
-    CONF_STAT_INTERVAL,
     DEFAULT_REQUEST_LIMIT,
     DOMAIN,
     ICON_DIR,
@@ -64,7 +63,6 @@ from .schema import NOTIFY as DEFAULT_NOTIFY
 from .schema import PREFIX as DEFAULT_PREFIX
 from .schema import SAFE_MODE as DEFAULT_SAFE_MODE
 from .schema import SCAN_INTERVAL_SCHEMA as DEFAULT_SCAN_INTERVAL
-from .schema import STAT_INTERVAL as DEFAULT_STAT_INTERVAL
 from .session_manager import SessionManager
 
 LOG_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../neviweb130_log.txt"))
@@ -460,9 +458,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     ignore_miwi = entry.data.get(CONF_IGNORE_MIWI, DEFAULT_IGNORE_MIWI)
     _LOGGER.debug("Setting ignore miwi mode to: %s", ignore_miwi)
 
-    stat_interval = entry.data.get(CONF_STAT_INTERVAL, DEFAULT_STAT_INTERVAL)
-    _LOGGER.debug("Setting stat interval to: %s", stat_interval)
-
     notify = entry.data.get(CONF_NOTIFY, DEFAULT_NOTIFY)
     _LOGGER.debug("Setting notification method to: %s", notify)
 
@@ -543,7 +538,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             "scan_interval": SCAN_INTERVAL,
             "homekit_mode": homekit_mode,
             "ignore_miwi": ignore_miwi,
-            "stat_interval": stat_interval,
             "notify": notify,
             "safe_mode": safe_mode,
             "prefix": prefix,

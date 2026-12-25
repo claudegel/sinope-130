@@ -474,12 +474,6 @@ def normalize_yaml_config(yaml_config: dict) -> tuple[list[dict], dict, bool]:
             f"Neviweb130 YAML import error: scan_interval must be between 300 and 600 seconds (got {scan})."
         )
 
-    # --- Validation stat_interval ---
-    if not (1000 <= stat <= 2000):
-        raise HomeAssistantError(
-            f"Neviweb130 YAML import error: stat_interval must be between 1000 and 2000 seconds (got {stat})."
-        )
-
     # --- Validation notify ---
     valid_notify_values = {"both", "logging", "nothing", "notification"}
 

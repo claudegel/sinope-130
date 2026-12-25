@@ -491,7 +491,6 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
         self._firmware = firmware
         self._family = str(family)
         self._client = data["neviweb130_client"]
-        self._stat_interval = data["stat_interval"]
         self._notify = data["notify"]
         self._prefix = data["prefix"]
         self._entry = entry
