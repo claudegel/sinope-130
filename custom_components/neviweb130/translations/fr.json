@@ -691,6 +691,9 @@
       "daily_kwh_count": {
         "name": "Énergie quotidienne"
       },
+      "daily_usage": {
+        "name": "Consommation quotidienne"
+      },
       "emergency_heat_hourly_count": {
         "name": "Chauffage d'urgence décompte horaire"
       },
@@ -736,6 +739,9 @@
       "hourly_kwh_count": {
         "name": "Énergie Horaire"
       },
+      "hourly_usage": {
+        "name": "Consommation horaire"
+      },
       "humidity": {
         "name": "Humidité"
       },
@@ -750,6 +756,9 @@
       },
       "monthly_kwh_count": {
         "name": "Énergie Mensuelle"
+      },
+      "monthly_usage": {
+        "name": "Consommation mensuelle"
       },
       "motor_position": {
         "name": "Position moteur"
@@ -781,6 +790,9 @@
       "total_kwh_count": {
         "name": "Énergie totale"
       },
+      "total_usage": {
+        "name": "Consommation totale"
+      },
       "valve_closure": {
         "name": "Fermeture de la Valve",
         "state": {
@@ -803,6 +815,9 @@
       },
       "wifirssi": {
         "name": "Signal Strength"
+      },
+      "yearly_usage": {
+        "name": "Consommation annuelle"
       }
     },
     "switch": {
@@ -2269,6 +2284,10 @@
     }
   },
   "issues": {
+    "records_mismatch": {
+      "title": "Les données d'énergie de {device} ne concordent pas",
+      "description": "Les données de Neviweb pour cet appareil se contredisent. Les valeurs sont conservées telles que reçues.\n\n{details}\n\nMerci de le signaler sur https://github.com/claudegel/sinope-130/issues"
+    },
     "dangerous_attribute_change": {
       "title": "Modification d’attribut risquée",
       "description": "La modification de l’attribut {attribute}\npour l’entité {entity}\npeut entraîner un comportement imprévisible ou risqué de l’appareil.\nValeur tentée : {value}.\n\nPour plus d’informations, consultez : {doc_url}"

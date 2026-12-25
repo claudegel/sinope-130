@@ -530,7 +530,18 @@ RISKY_ATTRIBUTES = [
     "wifi_cycle_length",
 ]
 
+# Usage of a device: electricity or water
+USAGE_SENSORS = [
+    "hourly_usage",
+    "daily_usage",
+    "monthly_usage",
+    "yearly_usage",
+    "total_usage",
+]
+
+# The sensors other than USAGE_SENSORS are the former names of the same values (legacy)
 ENERGY_STAT_SENSORS = [
+    *USAGE_SENSORS,
     "total_kwh_count",
     "monthly_kwh_count",
     "daily_kwh_count",
@@ -541,6 +552,7 @@ ENERGY_STAT_SENSORS = [
 ]
 
 WATER_STAT_SENSORS = [
+    *USAGE_SENSORS,
     "total_flow_count",
     "monthly_flow_count",
     "daily_flow_count",
@@ -604,6 +616,7 @@ MODEL_ATTRIBUTES = {
     336: {  # TH1133WF, TH1134WF
         "sensor": [
             ATTR_RSSI,
+            *ENERGY_STAT_SENSORS,
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
@@ -655,6 +668,7 @@ MODEL_ATTRIBUTES = {
     348: {  # TH1133CR, TH1134CR
         "sensor": [
             ATTR_RSSI,
+            *ENERGY_STAT_SENSORS,
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",

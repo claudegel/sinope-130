@@ -691,6 +691,9 @@
       "daily_kwh_count": {
         "name": "Daily Energy"
       },
+      "daily_usage": {
+        "name": "Daily usage"
+      },
       "emergency_heat_hourly_count": {
         "name": "EmergencyHeat hourly count"
       },
@@ -736,6 +739,9 @@
       "hourly_kwh_count": {
         "name": "Hourly Energy"
       },
+      "hourly_usage": {
+        "name": "Hourly usage"
+      },
       "humidity": {
         "name": "Humidity"
       },
@@ -750,6 +756,9 @@
       },
       "monthly_kwh_count": {
         "name": "Monthly Energy"
+      },
+      "monthly_usage": {
+        "name": "Monthly usage"
       },
       "motor_position": {
         "name": "Motor position"
@@ -781,6 +790,9 @@
       "total_kwh_count": {
         "name": "Total Energy"
       },
+      "total_usage": {
+        "name": "Total usage"
+      },
       "valve_closure": {
         "name": "Valve closure",
         "state": {
@@ -803,6 +815,9 @@
       },
       "wifirssi": {
         "name": "Signal Strength"
+      },
+      "yearly_usage": {
+        "name": "Yearly usage"
       }
     },
     "switch": {
@@ -2269,6 +2284,10 @@
     }
   },
   "issues": {
+    "records_mismatch": {
+      "title": "Energy records disagree for {device}",
+      "description": "Neviweb's records for this device contradict each other. The values are kept as received.\n\n{details}\n\nPlease report it at https://github.com/claudegel/sinope-130/issues"
+    },
     "dangerous_attribute_change": {
       "title": "Risky attribute change",
       "description": "Changing attribute {attribute}\non entity {entity}\nmay cause unexpected or unsafe device behavior.\nValue attempted: {value}.\n\nFor more information, consult : {doc_url}"

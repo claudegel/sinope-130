@@ -858,17 +858,23 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
     @property
     def hourly_flow(self) -> float | None:
         """Return water volume consumed during the last completed hour."""
-        return round(self._hour_kwh * self._flow_factor, 3)
+        if self._hour_kwh is not None:
+            return round(self._hour_kwh * self._flow_factor, 3)
+        return None
 
     @property
     def daily_flow(self) -> float | None:
         """Return water volume consumed during the current day."""
-        return round(self._today_kwh * self._flow_factor, 3)
+        if self._today_kwh is not None:
+            return round(self._today_kwh * self._flow_factor, 3)
+        return None
 
     @property
     def monthly_flow(self) -> float | None:
         """Return water volume consumed during the current month."""
-        return round(self._month_kwh * self._flow_factor, 3)
+        if self._month_kwh is not None:
+            return round(self._month_kwh * self._flow_factor, 3)
+        return None
 
     @property
     def flowmeter_timer(self):

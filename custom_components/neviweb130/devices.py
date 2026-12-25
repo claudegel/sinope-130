@@ -21,19 +21,22 @@ DEVICE_STATS_STORE_KEY = f"{DOMAIN}_device_stats"
 
 
 def default_device_stats(
-    total_kwh_count: float = 0.0,
+    total_kwh_count: float | None = None,
     marker: str | None = None,
 ) -> dict[str, Any]:
-    """Return normalized V2 energy stats structure for a single device."""
+    """Return normalized V2 energy stats structure for a single device.
+
+    The values are None (unknown) until the first update: 0 would mean that nothing was used.
+    """
     return {
         "marker": marker,
-        "total_kwh_count": round(float(total_kwh_count), 3),
-        "monthly_kwh_count": 0.0,
-        "daily_kwh_count": 0.0,
-        "hourly_kwh_count": 0.0,
-        "month_kwh": 0.0,
-        "today_kwh": 0.0,
-        "hour_kwh": 0.0,
+        "total_kwh_count": None if total_kwh_count is None else round(float(total_kwh_count), 3),
+        "monthly_kwh_count": None,
+        "daily_kwh_count": None,
+        "hourly_kwh_count": None,
+        "month_kwh": None,
+        "today_kwh": None,
+        "hour_kwh": None,
         "flow_unit": "L",
     }
 
@@ -65,6 +68,9 @@ class NeviwebDeviceStatsStore:
         stored = await self._store.async_load()
         if stored and isinstance(stored, dict):
             self._data = stored
+            for stats in stored.values():
+                if stats.get("marker") is None:  # never updated: its zeros are former default values
+                    stats.update({k: None for k, v in stats.items() if k.endswith(("_kwh", "_kwh_count")) and v == 0})
             _LOGGER.debug("Loaded %d devices energy stats from HA Store", len(self._data))
             return self._data
 
