@@ -49,7 +49,6 @@ class FakeNeviweb:
 
     def __init__(self, start, usage=lambda t: 100 + 10 * (t.hour % 7)):
         self.start, self.usage = start, usage
-        self.per_unit = 1  # Wh (or mL) in one reported unit
         self.now = start
         self.missing = set()  # hours Neviweb doesn't return
         self.zeroed = set()  # hours returned as 0, although the day counts them
@@ -60,9 +59,6 @@ class FakeNeviweb:
         while t <= self.now:
             yield t, self.usage(t)
             t += HOUR
-
-    def _response(self, records):
-        return [r | {"period": r["period"] / self.per_unit if self.per_unit != 1 else r["period"]} for r in records]
 
     def _list(self, key, length):
         groups = {}
@@ -77,15 +73,15 @@ class FakeNeviweb:
             for t, v in self.used()
             if t > self.now - 46 * HOUR
         ]
-        return self._response([r for r in records if datetime.fromisoformat(r["date"]) not in self.missing])
+        return [r for r in records if datetime.fromisoformat(r["date"]) not in self.missing]
 
     async def async_get_device_daily_stats(self, device_id, hc):
         self.calls.append("days")
-        return self._response(self._list(day_of, 31))
+        return self._list(day_of, 31)
 
     async def async_get_device_monthly_stats(self, device_id, hc):
         self.calls.append("months")
-        return self._response(self._list(month_of, 24))
+        return self._list(month_of, 24)
 
     def true(self, start):
         """Exact usage since a time."""
@@ -95,7 +91,7 @@ class FakeNeviweb:
 @pytest.fixture
 async def records(hass):
     await hass.config.async_set_time_zone("America/Toronto")
-    return EnergyRecords(hass, "1", "Bedroom", "TH1133CR")
+    return EnergyRecords(hass, "1", "Bedroom")
 
 
 async def written(hass):
@@ -130,8 +126,8 @@ async def check_line(records):
 def test_parse_skips_unusable_records():
     good = {"date": "2026-12-24T18:00:00.000Z", "period": 10}
     bad = [{"date": "2026-12-24T19:00:00.000Z", "period": None}, {"date": "x", "period": 1}, {}, None]
-    assert parse_history([good, *bad], 1) == {utc(2026, 12, 24, 18): 10}
-    assert parse_history(None, 1) == {}
+    assert parse_history([good, *bad]) == {utc(2026, 12, 24, 18): 10}
+    assert parse_history(None) == {}
 
 
 def test_periods_accept_any_time():
@@ -217,7 +213,7 @@ async def test_requests(records):
 
     # After a restart, the three lists are fetched once
     neviweb.calls.clear()
-    restarted = EnergyRecords(records.hass, "1", "Bedroom", "TH1133CR")
+    restarted = EnergyRecords(records.hass, "1", "Bedroom")
     await update(restarted, neviweb, neviweb.now)
     await update(restarted, neviweb, neviweb.now)
     assert neviweb.calls == ["hours", "days", "months", "hours"]
@@ -416,18 +412,16 @@ async def test_entry_point_used_by_the_devices(hass, records):
     await store.async_save_now()
 
 
-@pytest.mark.parametrize(("sku", "per_unit"), [("VA4220WF", 1), ("VA4220ZB", 1000)])
-async def test_water_is_scaled_by_model(hass, records, sku, per_unit):
-    """Wi-Fi valves report mL, Zigbee valves litres."""
-    water = EnergyRecords(hass, "9", "Valve", sku, is_water=True)
+async def test_water(hass, records):
+    """Valves report mL. The devices read litres, and the line is in m³."""
+    water = EnergyRecords(hass, "9", "Valve", is_water=True)
     neviweb = FakeNeviweb(utc(2026, 1, 1), usage=lambda t: 21289 * (t.hour % 7))
-    neviweb.per_unit = per_unit
     values = await update(water, neviweb, utc(2026, 12, 16, 20))
     assert values["total_usage"] == neviweb.true(utc(2026, 1, 1))
     assert await update(water, neviweb, neviweb.now) == values
     values = await run(water, neviweb, utc(2026, 12, 18, 3))
     assert values["total_usage"] == neviweb.true(utc(2026, 1, 1))
-    assert values["total_kwh_count"] == values["total_usage"] / 1_000_000
+    assert values["total_kwh_count"] == values["total_usage"] / 1000
     await check_line(water)
     assert not water._problems
 

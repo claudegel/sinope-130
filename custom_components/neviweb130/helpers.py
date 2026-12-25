@@ -1551,7 +1551,7 @@ async def async_update_device_energy_stats(
 
     all_records = hass.data[DOMAIN].setdefault("energy_records", {})
     if dev_key not in all_records:
-        all_records[dev_key] = EnergyRecords(hass, dev_key, device_name, sku, is_water)
+        all_records[dev_key] = EnergyRecords(hass, dev_key, device_name, is_water)
     values = await all_records[dev_key].async_update(client)
 
     if any(stats.get(key) != value for key, value in values.items()):

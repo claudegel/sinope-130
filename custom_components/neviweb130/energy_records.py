@@ -44,20 +44,10 @@ DAY = timedelta(days=1)
 _EPOCH = datetime(2000, 1, 1, tzinfo=UTC)
 
 # Convention: a "usage" is always an integer, in Wh for electricity and in mL for water: the finest
-# units Neviweb reports. Only what leaves this module is converted, to kWh or m³: the line and the
-# values of the devices.
+# units Neviweb reports. Only what leaves this module is converted: the line to kWh or m³, and the
+# values of the devices to kWh or L.
 WH_PER_KWH = 1000
 ML_PER_M3 = 1_000_000
-
-# Neviweb's amounts are multiplied by a scale to get there. Only the models (SKU) whose scale is not 1
-# are listed.
-SCALES = {
-    # Zigbee valves report litres. Compared with the Neviweb app for VA4220ZB only (issue #555)
-    "VA4220ZB": 1000,
-    "VA4221ZB": 1000,
-    "ACT4220ZB-M": 1000,
-    "ACT4221ZB-M": 1000,
-}
 
 type Table = dict[datetime, int]
 
@@ -103,7 +93,7 @@ def days_of(t: datetime) -> list[datetime]:
     return [month + i * DAY for i in range((next_month(month) - month).days)]
 
 
-def parse_history(history: Any, scale: int) -> Table:
+def parse_history(history: Any) -> Table:
     """Convert Neviweb's [{date, period}, ...] to a table. Unusable records are skipped."""
     table: Table = {}
     for record in history or []:
@@ -117,7 +107,7 @@ def parse_history(history: Any, scale: int) -> Table:
         start = dt_util.as_utc(start)
         if start.minute or start.second or start.microsecond:
             continue
-        table[start] = round(value * scale)
+        table[start] = round(value)
     return table
 
 
@@ -189,12 +179,11 @@ def usage(tables: Tables, start: datetime, end: datetime) -> int:
 class EnergyRecords:
     """Records of one device: update them from Neviweb, and read the values computed from them."""
 
-    def __init__(self, hass: HomeAssistant, device_id: str, name: str, sku: str, is_water: bool = False) -> None:
+    def __init__(self, hass: HomeAssistant, device_id: str, name: str, is_water: bool = False) -> None:
         self.hass = hass
         self.device_id = device_id
         self.name = name
         self.is_water = is_water
-        self._scale = SCALES.get(sku, 1)  # 1: already in Wh or mL
         self._divisor = ML_PER_M3 if is_water else WH_PER_KWH
         self._base_id = f"{DOMAIN}:{'water' if is_water else 'energy'}_{device_id}"
         self._asked: dict[str, datetime] = {}  # last period requested from the daily / monthly list
@@ -209,7 +198,7 @@ class EnergyRecords:
 
     async def async_update(self, client: Any) -> dict[str, Any]:
         """Fetch what is missing, store it, check it, and return the current values."""
-        fetched = parse_history(await client.async_get_device_hourly_stats(self.device_id, False), self._scale)
+        fetched = parse_history(await client.async_get_device_hourly_stats(self.device_id, False))
         if not fetched:
             _LOGGER.debug("%s: no hourly records returned", self.name)
             return self._values
@@ -341,8 +330,8 @@ class EnergyRecords:
             "yearly_usage": this_year,
             "total_usage": await self.async_usage(_EPOCH),
         }
-        # The names the devices read today, in kWh or m³
-        kilo = {name: None if value is None else value / self._divisor for name, value in usages.items()}
+        # The names the devices read today, in kWh or L
+        kilo = {name: None if value is None else value / 1000 for name, value in usages.items()}
         return {
             "marker": latest.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
             **usages,
@@ -409,7 +398,7 @@ class EnergyRecords:
         except Exception as err:  # noqa: BLE001 - the hours must be stored anyway; retried next hour
             _LOGGER.warning("%s: could not get its %s: %s", self.name, table, err)
             return {}
-        records = parse_history(history, self._scale)
+        records = parse_history(history)
         if records:
             self._asked[table] = wanted
         return finished(records)

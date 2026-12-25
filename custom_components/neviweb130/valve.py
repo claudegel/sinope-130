@@ -741,7 +741,7 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
     @property
     def _flow_factor(self) -> float:
         """Neviweb return data in mililiters and we already divide by 1000 to get it in L."""
-        return 1.0 if self._flow_unit == "L" else 1000.0
+        return 1.0 if self._flow_unit == "L" else 0.001
 
     @property
     def is_open(self):
