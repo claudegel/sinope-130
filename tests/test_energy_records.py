@@ -433,13 +433,13 @@ async def test_water_is_scaled_by_model(hass, records, sku, per_unit):
 
 
 async def test_units_of_the_statistics(hass, records):
-    """The tables are in Wh, the line in kWh as before."""
+    """The line is in kWh as before. The tables have no unit: the Energy dashboard must not offer them."""
     await update(records, FakeNeviweb(utc(2026, 12, 1)), utc(2026, 12, 16, 20))
     ids = await get_instance(hass).async_add_executor_job(list_statistic_ids, hass)
     units = {
         row["statistic_id"].removeprefix("neviweb130:energy_1"): row["statistics_unit_of_measurement"] for row in ids
     }
-    assert units == {"": "kWh", "_hours": "Wh", "_days": "Wh"}
+    assert units == {"": "kWh", "_hours": None, "_days": None}
     last = await get_instance(hass).async_add_executor_job(
         get_last_statistics, hass, 1, "neviweb130:energy_1", False, {"sum"}
     )
@@ -504,6 +504,7 @@ async def test_usage_sensors(hass, records, is_water, unit, daily, state):
     assert states["daily_usage"].attributes["unit_of_measurement"] == unit
     assert float(states["total_usage"].state) == 0
     assert states["yearly_usage"].state == "unknown"
+    assert all("state_class" not in state.attributes for state in states.values())  # not for the Energy dashboard
 
 
 def test_models_with_usage_sensors():

@@ -78,6 +78,7 @@ from .const import (
     ENERGY_STAT_SENSORS,
     FULL_MODEL,
     ICON_URL,
+    MANUFACTURER,
     MODEL_ATTRIBUTES,
     RUNTIME_COMPATIBLE_MODELS,
     RUNTIME_PREFIXES,
@@ -577,14 +578,11 @@ def usage_sensor_description(key: str, is_water: bool) -> Neviweb130SensorEntity
     Usages are integers in Wh or mL (see energy_records.py). Home Assistant shows them in kWh, or in
     the volume unit of the user; the unit can be changed in the settings of the entity.
     """
-    state_class = {
-        "hourly_usage": None,  # a new amount every hour: not a counter
-        "total_usage": SensorStateClass.TOTAL,  # Neviweb can correct its records: no reset if it decreases
-    }
     return Neviweb130SensorEntityDescription(
         key=key,
         device_class=SensorDeviceClass.WATER if is_water else SensorDeviceClass.ENERGY,
-        state_class=state_class.get(key, SensorStateClass.TOTAL_INCREASING),
+        # No state class: the Energy dashboard must use the statistic of the device, not these sensors
+        state_class=None,
         translation_key=key,
         # HA doesn't accept mL for water: Neviweb130UsageSensor converts them to litres
         native_unit_of_measurement=UnitOfVolume.LITERS if is_water else UnitOfEnergy.WATT_HOUR,
@@ -677,8 +675,9 @@ def create_physical_sensors(data, entry, coordinator, device_registry):
                 config_entry_id=entry.entry_id,
                 identifiers={(DOMAIN, device_id)},
                 name=device_name,
-                manufacturer="claudegel",
-                model=str(model),
+                manufacturer=MANUFACTURER,
+                model=device_info.get("sku") or str(model),
+                model_id=str(model),
                 sw_version=get_firmware(device_info),
             )
 
@@ -754,8 +753,9 @@ async def create_attribute_sensors(hass, entry, data, coordinator, device_regist
                 config_entry_id=entry.entry_id,
                 identifiers={(DOMAIN, str(device_info["id"]))},
                 name=device_name,
-                manufacturer="claudegel",
-                model=str(model),
+                manufacturer=MANUFACTURER,
+                model=device_info.get("sku") or str(model),
+                model_id=str(model),
                 sw_version=get_firmware(device_info),
             )
 
@@ -1269,8 +1269,9 @@ class Neviweb130BaseSensor(CoordinatorEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, self._id)},
             name=self._name,
-            manufacturer="claudegel",
-            model=self._device_model,
+            manufacturer=MANUFACTURER,
+            model=self._sku or self._device_model,
+            model_id=self._device_model,
             sw_version=self._firmware,
             hw_version=self._hard_rev,
             serial_number=self._identifier,

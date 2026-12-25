@@ -883,8 +883,8 @@ your device, followed by `Energy` (its id is `neviweb130:energy_<device id>`). E
 even if Neviweb publishes it later.
 
 This statistic contains only the hours received from Neviweb. Its total can therefore be smaller than `total_usage`,
-which also counts the time before the installation. Don't add the usage sensors to the Energy dashboard as well, or the
-consumption would be counted twice.
+which also counts the time before the installation. The usage sensors themselves are not meant for the Energy dashboard
+and are not offered there.
 
 ### Former names
 The former names still work and have the same values as the new sensors. They will be removed in a future version, please

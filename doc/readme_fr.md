@@ -910,8 +910,8 @@ choisissez la statistique portant le nom de votre appareil, suivi de `Energy` (s
 tard.
 
 Cette statistique contient seulement les heures reçues de Neviweb. Son total peut donc être inférieur à `total_usage`,
-qui compte aussi la période précédant l'installation. N'ajoutez pas en plus les capteurs de consommation au tableau de
-bord Énergie, sinon la consommation serait comptée deux fois.
+qui compte aussi la période précédant l'installation. Les capteurs de consommation eux-mêmes ne sont pas destinés au
+tableau de bord Énergie et n'y sont pas proposés.
 
 ### Anciens noms
 Les anciens noms fonctionnent toujours et ont les mêmes valeurs que les nouveaux capteurs. Ils seront supprimés dans une

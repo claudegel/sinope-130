@@ -420,22 +420,23 @@ class EnergyRecords:
         return self._base_id if table == "line" else f"{self._base_id}_{table}"
 
     def _metadata(self, table: str) -> StatisticMetaData:
-        kind = "Water" if self.is_water else "Energy"
-        if table == "line":  # already exists in kWh or m³ on some systems: its unit must not change
-            name = f"{self.name} {kind}"
+        is_line = table == "line"
+        if is_line:  # already exists in kWh or m³ on some systems: its unit must not change
+            name = f"{self.name} {'Water' if self.is_water else 'Energy'}"
             unit = UnitOfVolume.CUBIC_METERS if self.is_water else UnitOfEnergy.KILO_WATT_HOUR
+            unit_class = "volume" if self.is_water else "energy"
         else:
-            name = f"{self.name} (Neviweb {table})"
-            unit = UnitOfVolume.MILLILITERS if self.is_water else UnitOfEnergy.WATT_HOUR
+            # Without a declared unit, so that the Energy dashboard doesn't offer the tables
+            name = f"{self.name} (Neviweb {table}, {'mL' if self.is_water else 'Wh'})"
+            unit = unit_class = None
         return StatisticMetaData(
-            # HA only returns the columns of the declared types. The raw tables are declared as a mean,
-            # not as a sum, so that the Energy dashboard doesn't offer them.
-            mean_type=StatisticMeanType.NONE if table == "line" else StatisticMeanType.ARITHMETIC,
-            has_sum=table == "line",
+            # HA only returns the columns of the declared types: the mean for the tables
+            mean_type=StatisticMeanType.NONE if is_line else StatisticMeanType.ARITHMETIC,
+            has_sum=is_line,
             name=name,
             source=DOMAIN,
             statistic_id=self._statistic_id(table),
-            unit_class="volume" if self.is_water else "energy",
+            unit_class=unit_class,
             unit_of_measurement=unit,
         )
 
