@@ -10,6 +10,7 @@ with _MANIFEST_PATH.open(encoding="utf-8") as json_file:
     data = json.load(json_file)
 NAME = f"{data['name']}"
 DOMAIN = f"{data['domain']}"
+MANUFACTURER = "Sinopé"
 ICON_URL = "/neviweb130/icons"
 ICON_DIR = str(_LOADER_PATH.parent / "icons")
 VERSION = f"{data['version']}"

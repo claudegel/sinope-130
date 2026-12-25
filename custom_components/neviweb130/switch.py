@@ -114,6 +114,7 @@ from .const import (
     ATTR_WIFI_WATTAGE,
     DOMAIN,
     FULL_MODEL,
+    MANUFACTURER,
     MODE_AUTO,
     MODE_MANUAL,
     MODE_OFF,
@@ -430,8 +431,9 @@ def create_physical_switch(data, entry, coordinator, device_registry):
                 config_entry_id=entry.entry_id,
                 identifiers={(DOMAIN, device_id)},
                 name=device_name,
-                manufacturer="claudegel",
-                model=str(model),
+                manufacturer=MANUFACTURER,
+                model=device_info.get("sku") or str(model),
+                model_id=str(model),
                 sw_version=get_firmware(device_info),
             )
 
@@ -492,8 +494,9 @@ def create_attribute_switch(hass, entry, data, coordinator, device_registry):
                 config_entry_id=entry.entry_id,
                 identifiers={(DOMAIN, str(device_info["id"]))},
                 name=device_name,
-                manufacturer="claudegel",
-                model=str(model),
+                manufacturer=MANUFACTURER,
+                model=device_info.get("sku") or str(model),
+                model_id=str(model),
                 sw_version=get_firmware(device_info),
             )
 
@@ -1033,8 +1036,9 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, self._id)},
             name=self._name,
-            manufacturer="claudegel",
-            model=self._device_model,
+            manufacturer=MANUFACTURER,
+            model=self._sku or self._device_model,
+            model_id=self._device_model,
             sw_version=self._firmware,
             hw_version=self._hard_rev,
             serial_number=self._identifier,

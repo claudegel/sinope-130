@@ -8,7 +8,7 @@
         "data": {
           "prefix": "Neviweb account name, optional for first account.",
           "username": "Neviweb email",
-          "password": "[%key:common::config_flow::data::password%]",
+          "password": "Neviweb password",
           "network": "Optional, First Neviweb location name or '_' or nothing for auto detection.",
           "network2": "Optional, Second Neviweb location name or '_' or nothing for auto detection.",
           "network3": "Optional, Third Neviweb location name or '_' or nothing for auto detection.",
@@ -26,7 +26,7 @@
         "data": {
           "prefix": "Neviweb account name, required for all accounts, set to default for first one.",
           "username": "Neviweb email",
-          "password": "[%key:common::config_flow::data::password%]",
+          "password": "Neviweb password",
           "network": "Optional, First Neviweb location name or '_' or nothing for auto detection.",
           "network2": "Optional, Second Neviweb location name or '_' or nothing for auto detection.",
           "network3": "Optional, Third Neviweb location name or '_' or nothing for auto detection.",
@@ -40,7 +40,7 @@
       }
     },
     "abort": {
-      "already_configured": "[%key:common::config_flow::abort::already_configured_service%]",
+      "already_configured": "This service is already configured.",
       "already_configured_for_this_user": "A configuration already exist for this Neviweb user.",
       "Max_three_instances_allowed": "You cannot add more than three instances of this integration."
     },
@@ -49,7 +49,7 @@
       "invalid_user_email": "Email provided is not valid.",
       "bad_data_entry": "Check data entered for errors.",
       "bad_network_name": "Network name can't contain accented characters.",
-      "unknown": "[%key:common::config_flow::error::unknown%]",
+      "unknown": "Unexpected error.",
       "empty_folder": "Folder cannot be empty.",
       "invalid_characters": "Folder name contains invalid characters.",
       "folder_not_found": "Folder {folder} does not exist.",

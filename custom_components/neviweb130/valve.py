@@ -82,6 +82,7 @@ from .const import (
     ATTR_WIFI,
     DOMAIN,
     ICON_URL,
+    MANUFACTURER,
     MODE_AUTO,
     MODE_MANUAL,
     MODE_OFF,
@@ -208,8 +209,9 @@ async def async_setup_entry(
                             config_entry_id=entry.entry_id,
                             identifiers={(DOMAIN, str(device_info["id"]))},
                             name=device_name,
-                            manufacturer="claudegel",
-                            model=str(device_info["signature"]["model"]),
+                            manufacturer=MANUFACTURER,
+                            model=device_info.get("sku") or str(device_info["signature"]["model"]),
+                            model_id=str(device_info["signature"]["model"]),
                             sw_version=device_firmware,
                         )
 
@@ -590,8 +592,9 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, self._id)},
             name=self._name,
-            manufacturer="claudegel",
-            model=self._device_model,
+            manufacturer=MANUFACTURER,
+            model=self._sku or self._device_model,
+            model_id=self._device_model,
             sw_version=self._firmware,
             hw_version=self._hard_rev,
             serial_number=self._identifier,

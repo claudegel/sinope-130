@@ -25,6 +25,8 @@ All modification for this custom_component will be added in this file.
 ### Fix
 - Update __init__.py, climate.py, light.py, switch.py, valve.py and sensor.py to work with coordinator
 - Update the statistics at a random time between HH:10 and HH:15.
+- Show Sinopé as manufacturer and the SKU as model of the devices, instead of claudegel and the model number.
+- Replace the [%key:...%] references in the translations, which only work for integrations included in HA.
 
 ### Doc
 - Add V2 documentation for new account setting.

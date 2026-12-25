@@ -40,7 +40,7 @@
       }
     },
     "abort": {
-      "already_configured": "[%key:common::config_flow::abort::already_configured_service%]",
+      "already_configured": "Ce service est déjà configuré.",
       "already_configured_for_this_user": "Une configuration existe déjà pour ce compte Neviweb.",
       "Max_three_instances_allowed": "Vous ne pouvez pas ajouter plus de trois instances de cette intégration."
     },
@@ -49,7 +49,7 @@
       "bad_network_name": "Le nom d'emplacement ne peut contenir de caractères accentués.",
       "cannot_connect": "Le test de connection à neviweb a échoué, vérifier le courriel et le mot de passe.",
       "invalid_user_email": "Le courriel fournit est invalide.",
-      "unknown": "[%key:common::config_flow::error::unknown%]",
+      "unknown": "Erreur inattendue.",
       "empty_folder": "Le dossier ne peut pas être vide.",
       "invalid_characters": "Le dossier contient des caractères invalides.",
       "folder_not_found": "Le dossier {folder} n'existe pas.",
