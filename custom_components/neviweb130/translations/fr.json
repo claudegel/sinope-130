@@ -38,7 +38,7 @@
       }
     },
     "abort": {
-      "already_configured": "[%key:common::config_flow::abort::already_configured_service%]",
+      "already_configured": "Ce service est déjà configuré.",
       "already_configured_for_this_user": "Une configuration existe déjà pour ce compte Neviweb.",
       "Max_three_instances_allowed": "Vous ne pouvez pas ajouter plus de trois instances de cette intégration."
     },
@@ -47,7 +47,7 @@
       "bad_network_name": "Le nom d'emplacement ne peut contenir de caractères accentués.",
       "cannot_connect": "Le test de connection à neviweb a échoué, vérifier le courriel et le mot de passe.",
       "invalid_user_email": "Le courriel fournit est invalide.",
-      "unknown": "[%key:common::config_flow::error::unknown%]",
+      "unknown": "Erreur inattendue.",
       "empty_folder": "Le dossier ne peut pas être vide.",
       "invalid_characters": "Le dossier contient des caractères invalides.",
       "folder_not_found": "Le dossier {folder} n'existe pas.",
@@ -689,6 +689,9 @@
       "daily_kwh_count": {
         "name": "Énergie quotidienne"
       },
+      "daily_usage": {
+        "name": "Consommation quotidienne"
+      },
       "emergency_heat_hourly_count": {
         "name": "Chauffage d'urgence décompte horaire"
       },
@@ -734,6 +737,9 @@
       "hourly_kwh_count": {
         "name": "Énergie Horaire"
       },
+      "hourly_usage": {
+        "name": "Consommation horaire"
+      },
       "humidity": {
         "name": "Humidité"
       },
@@ -748,6 +754,9 @@
       },
       "monthly_kwh_count": {
         "name": "Énergie Mensuelle"
+      },
+      "monthly_usage": {
+        "name": "Consommation mensuelle"
       },
       "motor_position": {
         "name": "Position moteur"
@@ -779,6 +788,9 @@
       "total_kwh_count": {
         "name": "Énergie totale"
       },
+      "total_usage": {
+        "name": "Consommation totale"
+      },
       "valve_closure": {
         "name": "Fermeture de la Valve",
         "state": {
@@ -801,6 +813,9 @@
       },
       "wifirssi": {
         "name": "Signal Strength"
+      },
+      "yearly_usage": {
+        "name": "Consommation annuelle"
       }
     },
     "switch": {
@@ -2267,6 +2282,10 @@
     }
   },
   "issues": {
+    "records_mismatch": {
+      "title": "Les données d'énergie de {device} ne concordent pas",
+      "description": "Les données de Neviweb pour cet appareil se contredisent. Les valeurs sont conservées telles que reçues.\n\n{details}\n\nMerci de le signaler sur https://github.com/claudegel/sinope-130/issues"
+    },
     "dangerous_attribute_change": {
       "title": "Modification d’attribut risquée",
       "description": "La modification de l’attribut {attribute}\npour l’entité {entity}\npeut entraîner un comportement imprévisible ou risqué de l’appareil.\nValeur tentée : {value}.\n\nPour plus d’informations, consultez : {doc_url}"

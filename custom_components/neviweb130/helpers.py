@@ -8,23 +8,15 @@ import logging
 import os
 import shutil
 import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any, Callable, Mapping
+from typing import Any
 
 from aiohttp import ClientError
 from homeassistant.components.persistent_notification import DOMAIN as PN_DOMAIN
-from homeassistant.components.recorder import get_instance
-from homeassistant.components.recorder.models import (
-    StatisticData,
-    StatisticMeanType,
-    StatisticMetaData,
-)
-from homeassistant.components.recorder.statistics import (
-    async_add_external_statistics,
-    get_last_statistics,
-)
+from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntityDescription, SensorStateClass
-from homeassistant.const import UnitOfEnergy, UnitOfTime, UnitOfVolume
+from homeassistant.const import UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.issue_registry import IssueSeverity, async_create_issue
@@ -48,6 +40,7 @@ from .const import (
     VERSION,
 )
 from .devices import NeviwebDeviceStatsStore
+from .energy_records import EnergyRecords
 from .exceptions import NeviwebUnsupportedAttributeError, SilentAttributeIgnoreError
 
 _LOGGER = logging.getLogger(__name__)
@@ -579,7 +572,6 @@ async def async_notify_once_or_update(
         title=title,
         notification_id=notification_id,
     )
-    return
 
 
 async def async_notify_throttled(
@@ -853,7 +845,7 @@ def update_runtime_stats(obj, device_stats: dict, modes: dict[str, str], prefix:
 
             # Convert timestamp UTC → local
             ts_utc = datetime.datetime.strptime(last_entry["timestamp"], "%Y-%m-%d %H:%M:%S").replace(
-                tzinfo=datetime.timezone.utc
+                tzinfo=datetime.UTC
             )
             ts_local = dt_util.as_local(ts_utc)
 
@@ -1388,7 +1380,7 @@ def ignore_early_update(
     name: str,
     last_change: float | None,
     attrib: str,
-    data: float | int | str | bool,
+    data: float | str | bool,
 ) -> bool:
     """Return True if attribute update should be ignored because update is too early."""
 
@@ -1496,9 +1488,7 @@ class NeviwebStatsScheduler:
                     await asyncio.sleep(self.delay_between_devices)
 
             coordinators = {
-                getattr(e, "coordinator", None)
-                for e in entities
-                if getattr(e, "coordinator", None) is not None
+                getattr(e, "coordinator", None) for e in entities if getattr(e, "coordinator", None) is not None
             }
             STAT_SYNC_ATTRS = (
                 "total_kwh_count",
@@ -1523,71 +1513,9 @@ class NeviwebStatsScheduler:
                         if dev_id in coord.data:
                             for attr in STAT_SYNC_ATTRS:
                                 val = getattr(dev, attr, None)
-                                if val is not None:
+                                if val is not None or attr in coord.data[dev_id]:
                                     coord.data[dev_id][attr] = val
                     coord.async_set_updated_data(coord.data)
-
-def _extract_neviweb_history(raw_response: Any) -> list[dict[str, Any]]:
-    """Extract the 'history' list from a Neviweb stats response."""
-    if isinstance(raw_response, dict):
-        return raw_response.get("history") or []
-    if isinstance(raw_response, list):
-        return raw_response
-    return []
-
-
-async def async_push_external_energy_stats(
-    hass: HomeAssistant,
-    device_id: str,
-    device_name: str,
-    hours: list[tuple[datetime.datetime, float]],
-    is_water: bool = False,
-) -> None:
-    """Push completed hourly energy (kWh) or water volume (m³) points into HA Recorder."""
-    if is_water:
-        statistic_id = f"{DOMAIN}:water_{device_id}"
-        stat_name = f"{device_name} Water"
-        unit_class = "volume"
-        unit_of_measurement = UnitOfVolume.CUBIC_METERS
-    else:
-        statistic_id = f"{DOMAIN}:energy_{device_id}"
-        stat_name = f"{device_name} Energy"
-        unit_class = "energy"
-        unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
-
-    last_stats = await get_instance(hass).async_add_executor_job(
-        get_last_statistics, hass, 1, statistic_id, True, {"sum"}
-    )
-
-    current_sum = 0.0
-    last_start_ts = 0.0
-    if statistic_id in last_stats and last_stats[statistic_id]:
-        current_sum = float(last_stats[statistic_id][0].get("sum") or 0.0)
-        last_start_ts = float(last_stats[statistic_id][0].get("start") or 0.0)
-
-    metadata = StatisticMetaData(
-        has_mean=False,
-        mean_type=StatisticMeanType.NONE,
-        has_sum=True,
-        name=stat_name,
-        source=DOMAIN,
-        statistic_id=statistic_id,
-        unit_class=unit_class,
-        unit_of_measurement=unit_of_measurement,
-    )
-
-    stat_data: list[StatisticData] = []
-    for start_utc, val in sorted(hours, key=lambda x: x[0]):
-        start_aligned = start_utc.replace(minute=0, second=0, microsecond=0)
-        if start_aligned.timestamp() <= last_start_ts:
-            continue
-        current_sum = round(current_sum + val, 3)
-        stat_data.append(
-            StatisticData(start=start_aligned, state=val, sum=current_sum)
-        )
-
-    if stat_data:
-        async_add_external_statistics(hass, metadata, stat_data)
 
 
 async def async_update_device_energy_stats(
@@ -1599,13 +1527,12 @@ async def async_update_device_energy_stats(
     sku: str,
     is_hc: bool = False,
     runtime_callback: Callable[[list[dict[str, Any]]], None] | None = None,
-    is_water: bool = False
+    is_water: bool = False,
 ) -> dict[str, Any]:
-    """
-    Fetch and update energy statistics for a device across any platform.
-    - First run (marker is None): seeds from monthly, daily, and hourly endpoints.
-    - Subsequent runs (HH:10): fetches ONLY hourly endpoint and rolls over
-      day/month counters in local time.
+    """Update the energy (or water) records of a device and return its current values.
+
+    The records and all calculations are in energy_records.py. The store only keeps the last
+    values, to show them at startup before the first update.
     """
     dev_key = str(device_id)
     stats = stats_store.get_device(dev_key, create=not is_hc)
@@ -1622,166 +1549,12 @@ async def async_update_device_energy_stats(
             runtime_callback(hourly_raw)
         return stats
 
-    if stats["marker"] is None:
-        await _async_seed_new_device_stats(
-            hass,
-            stats_store,
-            client,
-            device_id,
-            device_name,
-            stats,
-            is_water=is_water,
-        )
-        return stats
+    all_records = hass.data[DOMAIN].setdefault("energy_records", {})
+    if dev_key not in all_records:
+        all_records[dev_key] = EnergyRecords(hass, dev_key, device_name, is_water)
+    values = await all_records[dev_key].async_update(client)
 
-    hourly_raw = await client.async_get_device_hourly_stats(device_id, False)
-    hourly_history = _extract_neviweb_history(hourly_raw)
-    if not hourly_history:
-        _LOGGER.debug("%s (SKU: %s): no hourly stats returned", device_name, sku)
-        return stats
-
-    last_marker_dt = dt_util.parse_datetime(stats["marker"])
-    if last_marker_dt is None:
-        await _async_seed_new_device_stats(
-            hass,
-            stats_store,
-            client,
-            device_id,
-            device_name,
-            stats,
-            is_water=is_water,
-        )
-        return stats
-
-    last_marker_utc = dt_util.as_utc(last_marker_dt)
-    last_marker_local = dt_util.as_local(last_marker_utc)
-
-    new_entries: list[tuple[datetime.datetime, str, float]] = []
-    for entry in hourly_history:
-        raw_date = entry.get("date")
-        dt_parsed = dt_util.parse_datetime(raw_date) if raw_date else None
-        if dt_parsed is None:
-            continue
-        dt_utc = dt_util.as_utc(dt_parsed)
-        if dt_utc > last_marker_utc:
-            kwh = round(safe_number(entry.get("period")) / 1000.0, 3)
-            new_entries.append((dt_utc, raw_date, kwh))
-
-    new_entries.sort(key=lambda x: x[0])
-    if not new_entries:
-        return stats
-
-    recorder_points: list[tuple[datetime.datetime, float]] = []
-
-    for dt_utc, raw_date, kwh in new_entries:
-        dt_local = dt_util.as_local(dt_utc)
-
-        if dt_local.year != last_marker_local.year or dt_local.month != last_marker_local.month:
-            stats["month_kwh"] = 0.0
-
-        if dt_local.date() != last_marker_local.date():
-            stats["today_kwh"] = 0.0
-            stats["hourly_kwh_count"] = 0.0
-
-        stats["hour_kwh"] = kwh
-        stats["hourly_kwh_count"] = round(stats["hourly_kwh_count"] + kwh, 3)
-        stats["today_kwh"] = round(stats["today_kwh"] + kwh, 3)
-        stats["daily_kwh_count"] = round(stats["daily_kwh_count"] + kwh, 3)
-        stats["month_kwh"] = round(stats["month_kwh"] + kwh, 3)
-        stats["monthly_kwh_count"] = round(stats["monthly_kwh_count"] + kwh, 3)
-        stats["total_kwh_count"] = round(stats["total_kwh_count"] + kwh, 3)
-
-        stats["marker"] = raw_date
-        last_marker_utc = dt_utc
-        last_marker_local = dt_local
-        recorder_points.append((dt_utc, kwh))
-
-    stats_store.schedule_save()
-
-    if recorder_points:
-        await async_push_external_energy_stats(
-            hass,
-            dev_key,
-            device_name,
-            recorder_points,
-            is_water=is_water,
-        )
-
+    if any(stats.get(key) != value for key, value in values.items()):
+        stats.update(values)
+        stats_store.schedule_save()
     return stats
-
-
-async def _async_seed_new_device_stats(
-    hass: HomeAssistant,
-    stats_store: NeviwebDeviceStatsStore,
-    client: Any,
-    device_id: str | int,
-    device_name: str,
-    stats: dict[str, Any],
-    is_water: bool = False
-) -> None:
-    """Seed a new (or V1-migrated) device using monthly, daily, and hourly history."""
-    now_local = dt_util.now()
-    current_month = now_local.month
-    today_local = now_local.date()
-
-    monthly_history = _extract_neviweb_history(
-        await client.async_get_device_monthly_stats(device_id, False)
-    )
-    if monthly_history:
-        stats["monthly_kwh_count"] = round(
-            sum(safe_number(x.get("period")) / 1000.0 for x in monthly_history), 3
-        )
-        stats["month_kwh"] = round(
-            safe_number(monthly_history[-1].get("period")) / 1000.0, 3
-        )
-
-    daily_history = _extract_neviweb_history(
-        await client.async_get_device_daily_stats(device_id, False)
-    )
-    if daily_history:
-        daily_sum = sum(
-            safe_number(item.get("period")) / 1000.0
-            for item in daily_history
-            if (dt := dt_util.parse_datetime(item.get("date", "")))
-            and dt_util.as_local(dt).month == current_month
-        )
-        stats["daily_kwh_count"] = round(daily_sum, 3)
-        stats["today_kwh"] = round(
-            safe_number(daily_history[-1].get("period")) / 1000.0, 3
-        )
-
-    hourly_history = _extract_neviweb_history(
-        await client.async_get_device_hourly_stats(device_id, False)
-    )
-    recorder_points: list[tuple[datetime.datetime, float]] = []
-
-    if hourly_history:
-        hourly_sum = 0.0
-        for item in hourly_history:
-            dt = dt_util.parse_datetime(item.get("date", ""))
-            kwh = round(safe_number(item.get("period")) / 1000.0, 3)
-            if dt:
-                dt_utc = dt_util.as_utc(dt)
-                recorder_points.append((dt_utc, kwh))
-                if dt_util.as_local(dt_utc).date() == today_local:
-                    hourly_sum += kwh
-
-        stats["hourly_kwh_count"] = round(hourly_sum, 3)
-        stats["hour_kwh"] = round(
-            safe_number(hourly_history[-1].get("period")) / 1000.0, 3
-        )
-        stats["marker"] = hourly_history[-1].get("date")
-
-    if stats["total_kwh_count"] < stats["monthly_kwh_count"]:
-        stats["total_kwh_count"] = stats["monthly_kwh_count"]
-
-    stats_store.schedule_save()
-
-    if recorder_points:
-        await async_push_external_energy_stats(
-            hass,
-            str(device_id),
-            device_name,
-            recorder_points,
-            is_water=is_water,
-        )

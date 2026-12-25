@@ -205,7 +205,6 @@ from .const import (
     ATTR_TEMP_OFFSET_HEAT,
     ATTR_TIME,
     ATTR_TIME_FORMAT,
-    ATTR_TYPE,
     ATTR_VALUE,
     ATTR_WATTAGE,
     ATTR_WIFI,
@@ -214,6 +213,7 @@ from .const import (
     DOMAIN,
     EXPOSED_ATTRIBUTES,
     ICON_URL,
+    MANUFACTURER,
     MODE_AUTO_BYPASS,
     MODE_EM_HEAT,
     MODE_MANUAL,
@@ -625,8 +625,9 @@ async def async_setup_entry(
                             config_entry_id=entry.entry_id,
                             identifiers={(DOMAIN, str(device_info["id"]))},
                             name=device_name,
-                            manufacturer="claudegel",
-                            model=str(device_info["signature"]["model"]),
+                            manufacturer=MANUFACTURER,
+                            model=device_info.get("sku") or str(device_info["signature"]["model"]),
+                            model_id=str(device_info["signature"]["model"]),
                             sw_version=device_firmware,
                         )
 
@@ -2005,8 +2006,9 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, self._id)},
             name=self._name,
-            manufacturer="claudegel",
-            model=self._device_model,
+            manufacturer=MANUFACTURER,
+            model=self._sku or self._device_model,
+            model_id=self._device_model,
             sw_version=self._firmware,
             hw_version=self._hard_rev,
             serial_number=self._identifier,
@@ -2875,7 +2877,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
     async def async_set_second_display(self, value):
         """Set thermostat second display between outside and setpoint temperature."""
         if value["display"] == "default" and self._device_model in ("1512", "740"):
-            msg =  await translate_error(
+            msg = await translate_error(
                 self.hass,
                 "unsupported_value",
                 entity=self.entity_id,
@@ -4742,7 +4744,7 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
         self._temp_display_status = None
         self._interlock_id = None
         self._interlock_partner = None
-        self._have_stat = False
+        self._have_stat = self._device_model != "343"  # no statistics known for THEWF01
 
     @override
     async def async_update(self) -> None:
@@ -4984,7 +4986,6 @@ class Neviweb130ColorWifiThermostat(Neviweb130Thermostat):
         self._room_temp_error = None
         self._target_temp_away = None
         self._temp_display_status = None
-        self._have_stat = False
 
     @override
     async def async_update(self) -> None:

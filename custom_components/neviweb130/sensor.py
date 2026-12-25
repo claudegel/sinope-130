@@ -19,8 +19,10 @@ from __future__ import annotations
 import datetime
 import logging
 import time
+from collections.abc import Mapping
+from dataclasses import replace
 from threading import Lock
-from typing import Any, Mapping, cast, override
+from typing import Any, cast, override
 
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
@@ -77,6 +79,7 @@ from .const import (
     ENERGY_STAT_SENSORS,
     FULL_MODEL,
     ICON_URL,
+    MANUFACTURER,
     MODEL_ATTRIBUTES,
     RUNTIME_COMPATIBLE_MODELS,
     RUNTIME_PREFIXES,
@@ -94,10 +97,12 @@ from .const import (
     SERVICE_SET_TANK_HEIGHT,
     SERVICE_SET_TANK_TYPE,
     SIGNAL_EVENTS_CHANGED,
-    SKU_WITHOUT_FLOW_STATS,
     SKU_WITHOUT_ENERGY_STATS,
+    SKU_WITHOUT_FLOW_STATS,
     STATE_WATER_LEAK,
     TH6_MODES_VALUES,
+    USAGE_SENSORS,
+    VALVE_MODEL,
     VERSION,
     WATER_STAT_SENSORS,
 )
@@ -566,6 +571,27 @@ SENSOR_TYPES: tuple[Neviweb130SensorEntityDescription, ...] = (
     ),
 )
 
+
+def usage_sensor_description(key: str, is_water: bool) -> Neviweb130SensorEntityDescription:
+    """Describe a usage sensor, for electricity or water.
+
+    Usages are integers in Wh or mL (see energy_records.py). Home Assistant shows them in kWh, or in
+    the volume unit of the user; the unit can be changed in the settings of the entity.
+    """
+    return Neviweb130SensorEntityDescription(
+        key=key,
+        device_class=SensorDeviceClass.WATER if is_water else SensorDeviceClass.ENERGY,
+        # No state class: the Energy dashboard must use the statistic of the device, not these sensors
+        state_class=None,
+        translation_key=key,
+        # HA doesn't accept mL for water: Neviweb130UsageSensor converts them to litres
+        native_unit_of_measurement=UnitOfVolume.LITERS if is_water else UnitOfEnergy.WATT_HOUR,
+        suggested_unit_of_measurement=None if is_water else UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=1 if is_water else 2,
+        icon="mdi:water" if is_water else "mdi:lightning-bolt",
+    )
+
+
 # Add runtime-generated sensor descriptions
 for prefix in RUNTIME_PREFIXES:
     runtime_desc = generate_runtime_sensor_descriptions(TH6_MODES_VALUES, prefix)
@@ -649,8 +675,9 @@ def create_physical_sensors(data, entry, coordinator, device_registry):
                 config_entry_id=entry.entry_id,
                 identifiers={(DOMAIN, device_id)},
                 name=device_name,
-                manufacturer="claudegel",
-                model=str(model),
+                manufacturer=MANUFACTURER,
+                model=device_info.get("sku") or str(model),
+                model_id=str(model),
                 sw_version=get_firmware(device_info),
             )
 
@@ -726,17 +753,27 @@ async def create_attribute_sensors(hass, entry, data, coordinator, device_regist
                 config_entry_id=entry.entry_id,
                 identifiers={(DOMAIN, str(device_info["id"]))},
                 name=device_name,
-                manufacturer="claudegel",
-                model=str(model),
+                manufacturer=MANUFACTURER,
+                model=device_info.get("sku") or str(model),
+                model_id=str(model),
                 sw_version=get_firmware(device_info),
             )
 
             attributes_name = get_attributes_for_model(model, sku)
+            has_usage = any(attribute in USAGE_SENSORS for attribute in attributes_name)
             for attribute in attributes_name:
-                for desc in SENSOR_TYPES:
+                sensor_class: type[Neviweb130DeviceAttributeSensor] = Neviweb130DeviceAttributeSensor
+                descriptions = SENSOR_TYPES
+                if attribute in USAGE_SENSORS:
+                    sensor_class = Neviweb130UsageSensor
+                    descriptions = (usage_sensor_description(attribute, is_water=model in VALVE_MODEL),)
+                for desc in descriptions:
                     if desc.key == attribute:
+                        if has_usage and attribute in (*ENERGY_STAT_SENSORS, *WATER_STAT_SENSORS):
+                            # Former names of the usage sensors: not enabled on new installations
+                            desc = replace(desc, entity_registry_enabled_default=attribute in USAGE_SENSORS)
                         entities.append(
-                            Neviweb130DeviceAttributeSensor(
+                            sensor_class(
                                 client=data["neviweb130_client"],
                                 device=device_info,
                                 device_name=device_name,
@@ -861,7 +898,12 @@ async def async_setup_entry(
         """Set tank type for fuel tank."""
         sensor = await get_sensor(service)
         if not isinstance(sensor, Neviweb130TankSensor):
-            msg = await translate_error(hass, "cannot_use_entity", entity=sensor.entity_id, service="set_tank_type",)
+            msg = await translate_error(
+                hass,
+                "cannot_use_entity",
+                entity=sensor.entity_id,
+                service="set_tank_type",
+            )
             raise ServiceValidationError(msg)
         value = {"id": sensor.id, "type": service.data[ATTR_TANK_TYPE]}
         await sensor.async_set_tank_type(value)
@@ -1232,8 +1274,9 @@ class Neviweb130BaseSensor(CoordinatorEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, self._id)},
             name=self._name,
-            manufacturer="claudegel",
-            model=self._device_model,
+            manufacturer=MANUFACTURER,
+            model=self._sku or self._device_model,
+            model_id=self._device_model,
             sw_version=self._firmware,
             hw_version=self._hard_rev,
             serial_number=self._identifier,
@@ -2484,3 +2527,22 @@ class Neviweb130DeviceAttributeSensor(CoordinatorEntity[Neviweb130Coordinator], 
     def extra_state_attributes(self) -> dict:
         """Return the state attributes of the sensor."""
         return {"device_id": self._attr_unique_id}
+
+
+class Neviweb130UsageSensor(Neviweb130DeviceAttributeSensor):
+    """Electricity or water used in the latest hour, today, this month, this year or in total."""
+
+    @property
+    @override
+    def native_unit_of_measurement(self) -> str | None:
+        """Return the unit of native_value. The user can choose another one for display."""
+        return self.entity_description.native_unit_of_measurement
+
+    @property
+    @override
+    def native_value(self) -> int | float | None:
+        """Return the usage in Wh or L, or None if it is unknown."""
+        value = self.hass.data[DOMAIN]["stats_store"].get_device(self._id).get(self._attribute)
+        if value is not None and self.device_class == SensorDeviceClass.WATER:
+            return value / 1000  # mL to L
+        return value

@@ -17,14 +17,22 @@ All modification for this custom_component will be added in this file.
 - Add complete translation of entities, error messages, notifications etc.
 - Add neviweb130 reload without HA restart.
 - Add log file download.
+- Add energy_records.py: keep the hourly, daily and monthly records of Neviweb in HA long-term statistics.
+- Add hourly, daily, monthly, yearly and total usage sensors for energy and water. The former *_kwh, *_kwh_count, *_flow
+  and *_flow_count sensors have the same values and are now legacy.
+- Add energy statistic for TH1133CR, TH1134CR, TH1133WF, TH1134WF, TH1143WF, TH1144WF and TH1145WF.
 
 ### Fix
 - Update __init__.py, climate.py, light.py, switch.py, valve.py and sensor.py to work with coordinator
+- Update the statistics at a random time between HH:10 and HH:15.
+- Show Sinopé as manufacturer and the SKU as model of the devices, instead of claudegel and the model number.
+- Replace the [%key:...%] references in the translations, which only work for integrations included in HA.
 
 ### Doc
 - Add V2 documentation for new account setting.
 - Add V2 documentation for account options management.
 - Add V2 documentation for new options in config_flow.
+- Update the energy and flow statistics sections of README.md and readme_fr.md for V2.
 ## [v4.3.7] - 2026-12-17
 ### Added
 

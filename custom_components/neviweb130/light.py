@@ -20,8 +20,9 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Mapping
 from threading import Lock
-from typing import Any, Mapping, override
+from typing import Any, override
 
 from homeassistant.components.light import ATTR_BRIGHTNESS, ATTR_BRIGHTNESS_PCT, ColorMode, LightEntity
 from homeassistant.components.recorder.models import StatisticMeanType
@@ -56,6 +57,7 @@ from .const import (
     ATTR_TIMER,
     ATTR_WATTAGE_INSTANT,
     DOMAIN,
+    MANUFACTURER,
     MODE_OFF,
     SERVICE_SET_ACTIVATION,
     SERVICE_SET_KEY_DOUBLE_UP,
@@ -173,8 +175,9 @@ async def async_setup_entry(
                             config_entry_id=entry.entry_id,
                             identifiers={(DOMAIN, str(device_info["id"]))},
                             name=device_name,
-                            manufacturer="claudegel",
-                            model=str(device_info["signature"]["model"]),
+                            manufacturer=MANUFACTURER,
+                            model=device_info.get("sku") or str(device_info["signature"]["model"]),
+                            model_id=str(device_info["signature"]["model"]),
                             sw_version=device_firmware,
                         )
                         device = None
@@ -509,13 +512,11 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
         self._is_wifi: bool = False
         self._active: bool = True
         self._brightness_pct = 0
+        initial_stats = self._stats_store.get_device(self._id)
         self._daily_kwh_count: float = initial_stats["daily_kwh_count"]
         self._double_up = None
         self._error_code = None
-        self._have_stat: bool = (
-            self._is_light or self._is_dimmer or self._is_new_dimmer
-        )
-        initial_stats = self._stats_store.get_device(self._id)
+        self._have_stat: bool = self._is_light or self._is_dimmer or self._is_new_dimmer
         self._hour_kwh: float = initial_stats["hour_kwh"]
         self._hourly_kwh_count: float = initial_stats["hourly_kwh_count"]
         self._intensity_min = None
@@ -540,8 +541,9 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, self._id)},
             name=self._name,
-            manufacturer="claudegel",
-            model=self._device_model,
+            manufacturer=MANUFACTURER,
+            model=self._sku or self._device_model,
+            model_id=self._device_model,
             sw_version=self._firmware,
             hw_version=self._hard_rev,
             serial_number=self._identifier,

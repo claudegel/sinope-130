@@ -49,6 +49,7 @@ python_version = "3.13"
 check_untyped_defs = true
 warn_unused_ignores = true
 show_error_codes = true
+exclude = ["^tests/"]
 
 [tool.ruff]
 line-length = 120

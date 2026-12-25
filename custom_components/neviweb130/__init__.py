@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import random
 from datetime import datetime, timedelta
 from functools import partial
 from typing import Any, cast
@@ -52,11 +53,13 @@ from .helpers import (
 )
 
 # Exposed for Home Assistant YAML validation.
-from .schema import CONFIG_SCHEMA  # noqa: F401
+from .schema import (
+    CONFIG_SCHEMA,  # noqa: F401
+    PLATFORMS,
+)
 from .schema import HOMEKIT_MODE as DEFAULT_HOMEKIT_MODE
 from .schema import IGNORE_MIWI as DEFAULT_IGNORE_MIWI
 from .schema import NOTIFY as DEFAULT_NOTIFY
-from .schema import PLATFORMS
 from .schema import PREFIX as DEFAULT_PREFIX
 from .schema import SAFE_MODE as DEFAULT_SAFE_MODE
 from .schema import SCAN_INTERVAL_SCHEMA as DEFAULT_SCAN_INTERVAL
@@ -310,9 +313,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DOMAIN].pop(entry.entry_id)
 
         # Si c'est la dernière entrée active, nettoyer le timer horaire et sauvegarder le Store
-        remaining_entries = [
-            e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id
-        ]
+        remaining_entries = [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id]
         if not remaining_entries:
             if unsub := hass.data[DOMAIN].pop("stats_unsub", None):
                 unsub()
@@ -469,7 +470,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     request_limit = entry.options.get(CONF_REQUEST_LIMIT, DEFAULT_REQUEST_LIMIT)
     hass.data[DOMAIN][entry.entry_id]["request_limit"] = request_limit
 
-    # Initialiser l'ordonnanceur séquentiel des stats à HH:10 (partagé entre tous les comptes)
+    # Initialiser l'ordonnanceur séquentiel des stats (partagé entre tous les comptes)
     if "stats_scheduler" not in hass.data[DOMAIN]:
         stats_scheduler = NeviwebStatsScheduler(
             hass=hass,
@@ -484,11 +485,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         def _on_hourly_stat_tick(now: datetime) -> None:
             hass.async_create_task(stats_scheduler.async_run_all())
 
+        # Moment aléatoire entre HH:10 et HH:15, choisi à chaque démarrage, pour que les installations
+        # n'interrogent pas toutes Neviweb à la même seconde
+        minute, second = random.randint(10, 14), random.randint(0, 59)
+        _LOGGER.debug("Hourly stats will be updated at HH:%02d:%02d", minute, second)
         hass.data[DOMAIN]["stats_unsub"] = async_track_time_change(
             hass,
             _on_hourly_stat_tick,
-            minute=10,
-            second=0,
+            minute=minute,
+            second=second,
         )
     else:
         stats_scheduler = hass.data[DOMAIN]["stats_scheduler"]

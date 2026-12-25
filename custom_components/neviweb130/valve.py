@@ -28,9 +28,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Mapping
 from enum import StrEnum
 from threading import Lock
-from typing import Any, Mapping, cast, override
+from typing import Any, cast, override
 
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.sensor import SensorDeviceClass
@@ -82,6 +83,7 @@ from .const import (
     ATTR_WIFI,
     DOMAIN,
     ICON_URL,
+    MANUFACTURER,
     MODE_AUTO,
     MODE_MANUAL,
     MODE_OFF,
@@ -206,8 +208,9 @@ async def async_setup_entry(
                             config_entry_id=entry.entry_id,
                             identifiers={(DOMAIN, str(device_info["id"]))},
                             name=device_name,
-                            manufacturer="claudegel",
-                            model=str(device_info["signature"]["model"]),
+                            manufacturer=MANUFACTURER,
+                            model=device_info.get("sku") or str(device_info["signature"]["model"]),
+                            model_id=str(device_info["signature"]["model"]),
                             sw_version=device_firmware,
                         )
 
@@ -588,8 +591,9 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, self._id)},
             name=self._name,
-            manufacturer="claudegel",
-            model=self._device_model,
+            manufacturer=MANUFACTURER,
+            model=self._sku or self._device_model,
+            model_id=self._device_model,
             sw_version=self._firmware,
             hw_version=self._hard_rev,
             serial_number=self._identifier,
@@ -737,7 +741,7 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
     @property
     def _flow_factor(self) -> float:
         """Neviweb return data in mililiters and we already divide by 1000 to get it in L."""
-        return 1.0 if self._flow_unit == "L" else 1000.0
+        return 1.0 if self._flow_unit == "L" else 0.001
 
     @property
     def is_open(self):
@@ -857,17 +861,23 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
     @property
     def hourly_flow(self) -> float | None:
         """Return water volume consumed during the last completed hour."""
-        return round(self._hour_kwh * self._flow_factor, 3)
+        if self._hour_kwh is not None:
+            return round(self._hour_kwh * self._flow_factor, 3)
+        return None
 
     @property
     def daily_flow(self) -> float | None:
         """Return water volume consumed during the current day."""
-        return round(self._today_kwh * self._flow_factor, 3)
+        if self._today_kwh is not None:
+            return round(self._today_kwh * self._flow_factor, 3)
+        return None
 
     @property
     def monthly_flow(self) -> float | None:
         """Return water volume consumed during the current month."""
-        return round(self._month_kwh * self._flow_factor, 3)
+        if self._month_kwh is not None:
+            return round(self._month_kwh * self._flow_factor, 3)
+        return None
 
     @property
     def flowmeter_timer(self):

@@ -781,7 +781,7 @@ The action you need are specific for each entity type:
 In V2 you can use the sensor and binary_sensor entities directly. No need to create template sensor for example in energy stat.
 All attributes that need to be followed have a dedicated sensor created like this:
 
-ex: Total_kwh_count, **sensor.neviweb130_climate_th1124wf_total_kwh_count**
+ex: Daily usage, **sensor.neviweb130_climate_th1124wf_daily_usage**
 
 You can find the entity name the same way as for the above select, number, button, switch.
 
@@ -840,55 +840,65 @@ It is then possible to make an automation to set all HA devices ready for peak p
 attribute change from «off» to «on».
 
 ## Energy statistic
-Neviweb returns energy data as three lists of **UTC periods**: the last ~46 hours, the last 31 days and up to the last
-24 months. Each record is the energy used in that period so far, and the last daily and monthly records are for the
-current (unfinished) day and month. From these lists, the integration adds the following attributes (in kWh):
+This section describes V2 (v5.0.0 and up).
 
-| Attribute | Meaning |
+Each device with energy statistics has five sensors:
+
+| Sensor | Meaning |
 |---|---|
-| `hourly_kwh_count` | Energy used during the current UTC day. Resets at 00:00 UTC (19:00 or 20:00 in Eastern time). |
-| `daily_kwh_count` | Energy used during the current UTC month. Resets on the 1st at 00:00 UTC. |
-| `monthly_kwh_count` | Energy used during the current UTC year. Resets on January 1 at 00:00 UTC. |
-| `total_kwh_count` | Sum of all monthly records returned by Neviweb, so at most the last 24 months. |
-| `hourly_kwh` | Energy of the latest hour published by Neviweb. |
-| `daily_kwh` | Energy of the current UTC day so far (last daily record). |
-| `monthly_kwh` | Energy of the current UTC month so far (last monthly record). |
-| `last_energy_stat_update` | Start time (UTC) of the latest hourly record. |
+| **Hourly usage** (`hourly_usage`) | Energy used during the latest hour published by Neviweb. |
+| **Daily usage** (`daily_usage`) | Energy used today, since local midnight. |
+| **Monthly usage** (`monthly_usage`) | Energy used this month. |
+| **Yearly usage** (`yearly_usage`) | Energy used this year. |
+| **Total usage** (`total_usage`) | Energy used since the first record received from Neviweb. |
+
+ex: **sensor.neviweb130_climate_th1124wf_daily_usage**
+
+They are shown in kWh. To use another unit, open the settings ⚙️ of the entity.
 
 Good to know:
-- Statistics are polled from Neviweb about every 30 minutes; the first poll starts about 5 minutes after HA restarts.
-  Until then, the attributes above are empty (`None`).
-- Neviweb publishes data with a delay of 2 to 3 hours. Check `last_energy_stat_update` to see which hour the data
-  covers.
-- All periods are in UTC because Neviweb's daily and monthly records are UTC days and months. They can't be converted
-  to local days.
-- Devices with more than 24 months of data: `total_kwh_count` decreases each month when the oldest month leaves
-  Neviweb's window.
+- Neviweb publishes its data with a delay of 1 to 3 hours. All the periods end at the latest hour published, so just
+  after midnight, `daily_usage` can still show the previous day.
+- Days, months and years are in your local time. During the first month and the first year after the installation, they
+  can start at 00:00 UTC instead, because Neviweb's older records are UTC days and months.
+- A sensor is `unknown` when its value can't be computed exactly, for example before the first update or if the data
+  around midnight is missing. It never shows 0 instead.
+- The data is updated every hour, at a random time between HH:10 and HH:15 chosen when HA starts.
+
+### How the data is stored
+Neviweb returns three lists: the last ~46 hours, the last 31 days and up to the last 24 months, all in **UTC periods**.
+The integration keeps them as received in Home Assistant's long-term statistics, in three tables for each device (hours,
+days and months), and computes the sensors from them. They are never deleted, so `total_usage` is not limited to the
+last 24 months.
+
+- If Neviweb corrects a record, the new value replaces the old one.
+- After an outage of HA, the missing periods are recovered as long as Neviweb still has them.
+- If an hour is missing, nothing is invented: the day or the month is used when its total is known.
+- If the records contradict each other (for example, the hours of a day add up to more than the day), a message is shown
+  in Settings → System → Repairs.
 
 ### Track energy consumption in HA Energy dashboard
-To add a device to the Home Assistant Energy dashboard, create a [Template sensor](https://www.home-assistant.io/integrations/template/)
-in configuration.yaml. Use one of the `*_count` attributes with `state_class: total_increasing`; their resets are
-handled by Home Assistant. The `availability` line keeps the sensor unavailable until the first poll, so a restart does
-not count the whole value again.
-```yaml
-template:
-  - sensor:
-      - name: "Basement energy usage"
-        unique_id: sensor.basement_energy_usage
-        unit_of_measurement: "kWh"
-        device_class: energy
-        state_class: total_increasing
-        availability: >-
-          {{ state_attr("climate.neviweb130_th1124zb_basement","hourly_kwh_count") is not none }}
-        state: >-
-          {{ state_attr("climate.neviweb130_th1124zb_basement","hourly_kwh_count") }}
-```
-`hourly_kwh_count` is recommended. `total_kwh_count` also works, but on devices with more than 24 months of data its
-monthly decrease is counted by Home Assistant as a reset. Don't use `hourly_kwh`, `daily_kwh` or `monthly_kwh` here:
-they go up and down, which the Energy dashboard can't use.
+No template sensor is needed. In Settings → Dashboards → Energy, add a consumption and choose the statistic named after
+your device, followed by `Energy` (its id is `neviweb130:energy_<device id>`). Each hour is recorded at its real time,
+even if Neviweb publishes it later.
 
-Because of Neviweb's delay, the Energy dashboard records consumption when it is polled, so hourly values appear 2 to 3
-hours late. Daily totals are correct.
+This statistic contains only the hours received from Neviweb. Its total can therefore be smaller than `total_usage`,
+which also counts the time before the installation. The usage sensors themselves are not meant for the Energy dashboard
+and are not offered there.
+
+### Former names
+The former names still work and have the same values as the new sensors. They will be removed in a future version, please
+use the new ones. On new installations, the former sensors are disabled by default.
+
+| Former name | New sensor |
+|---|---|
+| `hourly_kwh` | `hourly_usage` |
+| `daily_kwh`, `hourly_kwh_count` | `daily_usage` |
+| `monthly_kwh`, `daily_kwh_count` | `monthly_usage` |
+| `monthly_kwh_count` | `yearly_usage` |
+| `total_kwh_count` | `total_usage` |
+
+In V1, their periods were in UTC and `total_kwh_count` was limited to the last 24 months.
 
 ## Localisation
 Neviweb130 is now translated in French for the errors and notifications messages. The translation is done automatically based
@@ -899,36 +909,27 @@ If you modify translations files you will need to not only reload HA but also re
 translations properly.
 
 ## Statistic for Sedna flow meter
-The same statistics are available for the Sedna valve flow meter, in m³ (cubic metres), which is the unit the Energy
-dashboard expects. The periods, polling, delay and limits are the same as for energy above.
+The Sedna valves with a flow meter have the same five sensors, for water: `hourly_usage`, `daily_usage`,
+`monthly_usage`, `yearly_usage` and `total_usage`.
 
-| Attribute | Meaning |
-|---|---|
-| `hourly_flow_count` | Water used during the current UTC day. Resets at 00:00 UTC. |
-| `daily_flow_count` | Water used during the current UTC month. Resets on the 1st at 00:00 UTC. |
-| `monthly_flow_count` | Water used during the current UTC year. Resets on January 1 at 00:00 UTC. |
-| `total_flow_count` | Sum of all monthly records returned by Neviweb, so at most the last 24 months. |
-| `hourly_flow` | Water used during the latest hour published by Neviweb. |
-| `daily_flow` | Water used during the current UTC day so far. |
-| `monthly_flow` | Water used during the current UTC month so far. |
-| `last_flow_stat_update` | Start time (UTC) of the latest hourly record. |
+ex: **sensor.neviweb130_valve_water_valve_daily_usage**
+
+They are shown in litres, or in gallons if HA uses US customary units. To use another unit (m³...), open the settings ⚙️
+of the entity. Everything else is the same as for [energy](#energy-statistic).
 
 ### Track water consumption in HA Energy dashboard
-Create a [Template sensor](https://www.home-assistant.io/integrations/template/) in configuration.yaml:
-```yaml
-template:
-  - sensor:
-      - name: "Sedna Water Flow"
-        unique_id: sensor.sedna_water_flow
-        unit_of_measurement: "m³"
-        device_class: water
-        state_class: total_increasing
-        availability: >-
-          {{ state_attr("valve.neviweb130_valve_water_valve","hourly_flow_count") is not none }}
-        state: >-
-          {{ state_attr("valve.neviweb130_valve_water_valve","hourly_flow_count") }}
-```
-As for energy, use a `*_flow_count` attribute, not `hourly_flow`, `daily_flow` or `monthly_flow`.
+In Settings → Dashboards → Energy, add a water source and choose the statistic named after your valve, followed by
+`Water` (its id is `neviweb130:water_<device id>`).
+
+### Former names of the flow sensors
+
+| Former name | New sensor |
+|---|---|
+| `hourly_flow` | `hourly_usage` |
+| `daily_flow`, `hourly_flow_count` | `daily_usage` |
+| `monthly_flow`, `daily_flow_count` | `monthly_usage` |
+| `monthly_flow_count` | `yearly_usage` |
+| `total_flow_count` | `total_usage` |
 
 ## Troubleshooting
 if you see your device in the log, but it does not appear in entity list you need to add the device model number in the
