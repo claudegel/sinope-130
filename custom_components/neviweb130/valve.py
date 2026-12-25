@@ -122,8 +122,6 @@ from .schema import (
 _LOGGER = logging.getLogger(__name__)
 
 SNOOZE_TIME = 1200
-ZIGBEE_STAT_DIVISOR = 1
-WIFI_STAT_DIVISOR = 1000
 
 SUPPORT_FLAGS = ValveEntityFeature.OPEN | ValveEntityFeature.CLOSE
 
@@ -738,7 +736,8 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
 
     @property
     def _flow_factor(self) -> float:
-        return 1000.0 if self._flow_unit == "L" else 1.0
+        """Neviweb return data in mililiters and we already divide by 1000 to get it in L."""
+        return 1.0 if self._flow_unit == "L" else 1000.0
 
     @property
     def is_open(self):
