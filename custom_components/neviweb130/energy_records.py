@@ -423,7 +423,7 @@ class EnergyRecords:
         is_line = table == "line"
         if is_line:  # already exists in kWh or m³ on some systems: its unit must not change
             name = f"{self.name} {'Water' if self.is_water else 'Energy'}"
-            unit = UnitOfVolume.CUBIC_METERS if self.is_water else UnitOfEnergy.KILO_WATT_HOUR
+            unit: str | None = UnitOfVolume.CUBIC_METERS if self.is_water else UnitOfEnergy.KILO_WATT_HOUR
             unit_class = "volume" if self.is_water else "energy"
         else:
             # Without a declared unit, so that the Energy dashboard doesn't offer the tables
@@ -450,7 +450,9 @@ class EnergyRecords:
     ) -> Table:
         """Return {start: usage} of the stored rows in a period."""
         statistic_id = self._statistic_id(table)
-        units = {"volume": UnitOfVolume.MILLILITERS} if self.is_water else {"energy": UnitOfEnergy.WATT_HOUR}
+        units: dict[str, str] = (
+            {"volume": UnitOfVolume.MILLILITERS} if self.is_water else {"energy": UnitOfEnergy.WATT_HOUR}
+        )
         result = await get_instance(self.hass).async_add_executor_job(
             statistics_during_period, self.hass, start, end, {statistic_id}, "hour", units, {column}
         )
