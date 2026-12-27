@@ -335,7 +335,7 @@ def parse_scan_interval(scan_interval):
         h, m, s = map(int, scan_interval.split(":"))
         return timedelta(hours=h, minutes=m, seconds=s)
     else:
-        raise ValueError("Invalid scan interval format")
+        raise TypeError("Invalid scan interval format")
 
 
 def get_scan_interval(entry: ConfigEntry) -> timedelta:
