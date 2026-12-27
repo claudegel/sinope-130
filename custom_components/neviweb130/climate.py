@@ -1776,7 +1776,7 @@ def neviweb_to_ha_mode(mode: str) -> HVACMode:
     return hvac
 
 
-def neviweb_to_ha_display2(display: str) -> str:
+def neviweb_to_ha_display2(display: str | None) -> str | None:
     """Convert Neviweb display2 values to Ha values."""
 
     if display is None:
@@ -1935,7 +1935,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._cycle_length_output2_value: str | None = None
         initial_stats = self._stats_store.get_device(self._id)
         self._daily_kwh_count: float = initial_stats["daily_kwh_count"]
-        self._display2 = None
+        self._display2: str | None = None
         self._display_conf = None
         self._drsetpoint_status = "off"
         self._drsetpoint_value = 0
@@ -3313,6 +3313,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
 
         def _handle_hc_runtime(hourly_raw: dict[str, Any]) -> None:
             stats_map = {"hourly": hourly_raw}
+
             for prefix in RUNTIME_PREFIXES:
                 if prefix in stats_map:
                     update_runtime_stats(self, stats_map[prefix], TH6_MODES_VALUES, prefix)
