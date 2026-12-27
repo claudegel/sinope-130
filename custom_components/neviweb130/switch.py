@@ -991,7 +991,13 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         self._drstatus_active = "off"
         self._drstatus_onoff = "off"
         self._drstatus_optout = "off"
-        self._is_wall or self._is_load or self._is_wifi_load or self._is_tank_load or self._is_wifi_tank_load
+        self._have_stat: bool = (
+            self._is_wall
+            or self._is_load
+            or self._is_wifi_load
+            or self._is_tank_load
+            or self._is_wifi_tank_load
+        )
         self._hour_kwh: float = initial_stats["hour_kwh"]
         self._hourly_kwh_count: float = initial_stats["hourly_kwh_count"]
         self._input_1_off_delay: str | None = None
