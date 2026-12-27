@@ -1697,12 +1697,11 @@ class Neviweb130MeshValve(Neviweb130Valve):
                     self._batt_status_normal = device_data.get(ATTR_BATT_STATUS_NORMAL, self._batt_status_normal)
                     self._rssi = device_data.get(ATTR_RSSI, self._rssi)
                     self._flowmeter_enabled = device_data.get(ATTR_FLOW_ENABLED, self._flowmeter_enabled)
-                    if self._flowmeter_multiplier not in (None, 0):
-                        if not self._have_stat:
-                            self._have_stat = True
-                            scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
-                            if scheduler:
-                                scheduler.register_entity(self)
+                    if self._flowmeter_multiplier not in (None, 0) and not self._have_stat:
+                        self._have_stat = True
+                        scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
+                        if scheduler:
+                            scheduler.register_entity(self)
                     if (
                         ATTR_ERROR_CODE_SET1 in device_data
                         and device_data[ATTR_ERROR_CODE_SET1]
@@ -1950,12 +1949,11 @@ class Neviweb130WifiMeshValve(Neviweb130Valve):
                     self._flow_alarm_2 = device_data.get(ATTR_FLOW_ALARM2, self._flow_alarm_2)
                     self._temp_action_low = device_data.get(ATTR_TEMP_ACTION_LOW, self._temp_action_low)
                     self._batt_action_low = device_data.get(ATTR_BATT_ACTION_LOW, self._batt_action_low)
-                    if self._flowmeter_multiplier not in (None, 0):
-                        if not self._have_stat:
-                            self._have_stat = True
-                            scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
-                            if scheduler:
-                                scheduler.register_entity(self)
+                    if self._flowmeter_multiplier not in (None, 0) and not self._have_stat:
+                        self._have_stat = True
+                        scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
+                        if scheduler:
+                            scheduler.register_entity(self)
 
                 else:
                     _LOGGER.warning(
