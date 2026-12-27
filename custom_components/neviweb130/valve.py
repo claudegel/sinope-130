@@ -829,7 +829,7 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
 
     @property
     def total_flow_count(self):
-        """Return total water volume cosumed."""
+        """Return total water volume consumed."""
         if self._total_kwh_count is not None:
             return round(self._total_kwh_count * self._flow_factor, 3)
         return None
