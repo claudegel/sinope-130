@@ -1362,24 +1362,27 @@ class Neviweb130NewDimmer(Neviweb130Light):
                         self._keypad = lock_to_ha(device_data[ATTR_KEYPAD])
                         self._wattage = device_data[ATTR_WATTAGE_INSTANT]
                         self._timer = neviweb_to_ha_timer(device_data[ATTR_TIMER])
-                        if ATTR_ERROR_CODE_SET1 in device_data and len(device_data[ATTR_ERROR_CODE_SET1]) > 0:
-                            if device_data[ATTR_ERROR_CODE_SET1]["raw"] != 0:
-                                self._error_code = device_data[ATTR_ERROR_CODE_SET1]["raw"]
-                                msg = await translate_error(
-                                    self.hass,
-                                    "error_code",
-                                    code=str(device_data[ATTR_ERROR_CODE_SET1]["raw"]),
-                                    message="",
-                                    name=self._name,
-                                    id=self._id,
-                                    sku=self._sku,
-                                )
-                                await async_notify_critical(
-                                    self.hass,
-                                    msg,
-                                    title=f"Neviweb130 integration {VERSION}",
-                                    notification_id="neviweb130_error_code",
-                                )
+                        if (
+                            ATTR_ERROR_CODE_SET1 in device_data
+                            and len(device_data[ATTR_ERROR_CODE_SET1]) > 0
+                            and device_data[ATTR_ERROR_CODE_SET1]["raw"] != 0
+                        ):
+                            self._error_code = device_data[ATTR_ERROR_CODE_SET1]["raw"]
+                            msg = await translate_error(
+                                self.hass,
+                                "error_code",
+                                code=str(device_data[ATTR_ERROR_CODE_SET1]["raw"]),
+                                message="",
+                                name=self._name,
+                                id=self._id,
+                                sku=self._sku,
+                            )
+                            await async_notify_critical(
+                                self.hass,
+                                msg,
+                                title=f"Neviweb130 integration {VERSION}",
+                                notification_id="neviweb130_error_code",
+                            )
                         self._rssi = device_data[ATTR_RSSI]
                         self._led_on_color = (
                             str(device_data[ATTR_LED_ON_COLOR]["red"])
