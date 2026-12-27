@@ -1229,7 +1229,7 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         elif error_data == "DVCUNVLB":
             msg = await translate_error(self.hass, "update_stopped", name=self._name, id=self._id, sku=self._sku)
             if self._notify == "logging" or self._notify == "both":
-                _LOGGER.warning("%s:", error_data, msg)
+                _LOGGER.warning(msg)
                 _LOGGER.warning(
                     "You can re-activate device %s with "
                     + "service.neviweb130_set_activation or wait 20 minutes "
@@ -1441,12 +1441,11 @@ class Neviweb130WifiValve(Neviweb130Valve):
                     else:
                         closure = device_data.get(ATTR_VALVE_CLOSURE, {})
                         self._valve_closure = closure.get("source", self._valve_closure)
-                    if self._flowmeter_multiplier not in (None, 0):
-                        if not self._have_stat:
-                            self._have_stat = True
-                            scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
-                            if scheduler:
-                                scheduler.register_entity(self)
+                    if self._flowmeter_multiplier not in (None, 0) and not self._have_stat:
+                        self._have_stat = True
+                        scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
+                        if scheduler:
+                            scheduler.register_entity(self)
 
                 else:
                     _LOGGER.warning(
