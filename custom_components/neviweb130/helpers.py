@@ -302,8 +302,8 @@ def debug_coordinator(coordinator, device_id=None, device_name=None):
         value = getattr(coordinator, attr, "<inconnu>")
         try:
             _LOGGER.debug("%s: %s", attr, value)
-        except Exception as e:
-            _LOGGER.warning("Can't show %s: %s", attr, e)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Can't show %s", attr)
 
     _LOGGER.debug("Coordinator data (data):")
     for dev_id, dev_obj in coordinator.data.items():
@@ -1081,7 +1081,7 @@ async def async_apply_device_update(
             await _async_report_service_failure(entity, service_name, translated, critical)
             return False
 
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001
         # Cas 2 : Python or API error exception
         translated = await translate_neviweb_error(entity, err)
         await _async_report_service_failure(entity, service_name, translated, critical)
@@ -1485,21 +1485,22 @@ class NeviwebStatsScheduler:
             for idx, entity in enumerate(entities):
                 try:
                     await entity.async_do_stat()
-                except Exception as err:
-                    _LOGGER.error(
-                        "Error updating energy stats for %s: %s",
+                except Exception:  # noqa: BLE001
+                    _LOGGER.exception(
+                        "Error updating energy stats for %s",
                         getattr(entity, "_name", "unknown"),
-                        err,
                     )
 
                 if idx < len(entities) - 1:
                     await asyncio.sleep(self.delay_between_devices)
 
-            coordinators = {
-                getattr(e, "coordinator", None)
-                for e in entities
-                if getattr(e, "coordinator", None) is not None
-            }
+            coordinators = set()
+
+            for entity in entities:
+                coord = getattr(entity, "coordinator", None)
+                if coord is not None:
+                    coordinators.add(coord)
+
             STAT_SYNC_ATTRS = (
                 "total_kwh_count",
                 "monthly_kwh_count",
@@ -1598,7 +1599,7 @@ async def async_update_device_energy_stats(
     device_name: str,
     sku: str,
     is_hc: bool = False,
-    runtime_callback: Callable[[list[dict[str, Any]]], None] | None = None,
+    runtime_callback: Callable[[dict[str, Any]], None] | None = None,
     is_water: bool = False
 ) -> dict[str, Any]:
     """
