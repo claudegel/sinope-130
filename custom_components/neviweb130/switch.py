@@ -31,9 +31,10 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from threading import Lock
-from typing import Any, Callable, Mapping, cast, override
+from typing import Any, ClassVar, Mapping, cast, override
 
 from aiohttp import ClientError
 from homeassistant.components.recorder.models import StatisticMeanType
@@ -2675,7 +2676,12 @@ class Neviweb130DeviceAttributeSwitch(CoordinatorEntity[Neviweb130Coordinator], 
     _attr_has_entity_name = True
     _attr_should_poll = True
 
-    _ATTRIBUTE_METHODS = {
+    _ATTRIBUTE_METHODS: ClassVar[
+        dict[
+            str,
+            Callable[["Neviweb130DeviceAttributeSwitch", bool], Awaitable[bool]],
+        ]
+    ] = {
         "action_close": lambda self, state: self._client.async_set_sensor_closure_action(self._id, state),
         "alert_temp": lambda self, state: self._client.async_set_switch_temp_alert(self._id, 1 if state else 0),
         "aux_heat_config": lambda self, state: self._client.async_set_aux_config(self._id, "slave" if state else "off"),
