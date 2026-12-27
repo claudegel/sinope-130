@@ -34,8 +34,8 @@ class SessionManager:
         if self._session is not None:
             try:
                 await self._session.close()
-            except Exception as e:
-                _LOGGER.error("Error closing session: %s", e)
+            except Exception:
+                _LOGGER.exception("Error closing session")
             finally:
                 _LOGGER.debug("Neviweb session closed and reset")
                 self._session = None
