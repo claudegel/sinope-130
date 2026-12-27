@@ -5,6 +5,7 @@ Support for Neviweb attributes select for devices connected via GT130 and Wi-Fi 
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Final
 
@@ -442,7 +443,12 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
     _attr_should_poll = True
     _attr_entity_category = EntityCategory.CONFIG
 
-    _ATTRIBUTE_METHODS = {
+    _ATTRIBUTE_METHODS: ClassVar[
+        dict[
+            str,
+            Callable[[Neviweb130DeviceAttributeSelect, bool], Awaitable[bool]],
+        ]
+    ] = {
         "aux_cycle_length": lambda self, option: self._client.async_set_aux_cycle_output(self._id, option),
         "backlight": lambda self, option: self._client.async_set_backlight(self._id, option, self.is_wifi, self.model),
         "batt_type": lambda self, option: self._client.async_set_battery_type(self._id, option),
