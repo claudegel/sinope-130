@@ -2242,7 +2242,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
 
     @property
     def total_kwh_count(self):
-        """Return total energy cosumed."""
+        """Return total energy consumed."""
         if self._total_kwh_count is not None:
             return self._total_kwh_count
         return None
