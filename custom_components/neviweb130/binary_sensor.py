@@ -5,8 +5,9 @@ Support for Neviweb attributes binary sensors for devices connected via GT130 an
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Final
+from typing import Final
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
@@ -214,6 +215,7 @@ def get_attributes_for_model(model):
     result = MODEL_ATTRIBUTES.get(model, {}).get("binary_sensor", [])
     _LOGGER.debug("Binary_sensors entities found for model %s = %s", model, result)
     return result
+
 
 def create_attribute_binary_sensors(hass, entry, data, coordinator, device_registry):
     entities = []

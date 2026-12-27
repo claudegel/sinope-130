@@ -1,8 +1,9 @@
 """The data update coordinator for neviweb130."""
 
 import logging
+from collections.abc import Mapping
 from http.cookies import SimpleCookie
-from typing import Any, Mapping, Union
+from typing import Any
 
 import aiohttp
 from aiohttp import ClientSession
@@ -57,7 +58,6 @@ from .const import (
     ATTR_FLOOR_MAX,
     ATTR_FLOOR_MIN,
     ATTR_FLOOR_MODE,
-    ATTR_FLOOR_OUTPUT1,
     ATTR_FLOOR_OUTPUT2,
     ATTR_FLOOR_SENSOR,
     ATTR_FLOW_ALARM1_LENGTH,
@@ -1693,7 +1693,7 @@ class Neviweb130Client:
 
     async def async_set_flow_meter_model(self, device_id: str, model: str | None) -> bool:
         """Set flow meter model connected to the Sedna valve 2e gen."""
-        data: dict[str, Union[dict[str, int], bool]]
+        data: dict[str, dict[str, int] | bool]
         model_val = ha_to_neviweb_flow(model)
         if model_val == "FS4222":
             data = {

@@ -7,7 +7,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Final, ClassVar, override
+from typing import ClassVar, Final, override
 
 from homeassistant.components.number import NumberEntity, NumberEntityDescription
 from homeassistant.components.number.const import NumberDeviceClass, NumberMode
@@ -266,7 +266,7 @@ NUMBER_TYPES: Final[tuple[Neviweb130NumberEntityDescription, ...]] = (
 
 def get_attributes_for_model(model):
     """Select entity attributes specific for this model."""
-    result =  MODEL_ATTRIBUTES.get(model, {}).get("number", [])
+    result = MODEL_ATTRIBUTES.get(model, {}).get("number", [])
     _LOGGER.debug("Number entities found for model %s = %s", model, result)
     return result
 
@@ -369,7 +369,7 @@ class Neviweb130DeviceAttributeNumber(CoordinatorEntity[Neviweb130Coordinator], 
     _ATTRIBUTE_METHODS: ClassVar[
         dict[
             str,
-            Callable[["Neviweb130DeviceAttributeNumber", float], Awaitable[bool]],
+            Callable[[Neviweb130DeviceAttributeNumber, float], Awaitable[bool]],
         ]
     ] = {
         "auxiliary_load": lambda self, value: self._client.async_set_auxiliary_load(self._id, "on", value),

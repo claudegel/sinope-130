@@ -7,7 +7,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, ClassVar, Final
+from typing import ClassVar, Final
 
 from homeassistant.components.button import ButtonDeviceClass, ButtonEntity, ButtonEntityDescription
 from homeassistant.config_entries import ConfigEntry
@@ -149,7 +149,7 @@ class Neviweb130DeviceAttributeButton(CoordinatorEntity[Neviweb130Coordinator], 
     _ATTRIBUTE_METHODS: ClassVar[
         dict[
             str,
-            Callable[["Neviweb130DeviceAttributeButton"], Awaitable[bool]],
+            Callable[[Neviweb130DeviceAttributeButton], Awaitable[bool]],
         ]
     ] = {
         # "fan_filter_remain": lambda self: self._client.async_set_fan_filter_reminder(self._id),

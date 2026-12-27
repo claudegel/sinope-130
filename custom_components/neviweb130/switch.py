@@ -31,10 +31,10 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from threading import Lock
-from typing import Any, ClassVar, Mapping, cast, override
+from typing import Any, ClassVar, cast, override
 
 from aiohttp import ClientError
 from homeassistant.components.recorder.models import StatisticMeanType
@@ -992,11 +992,7 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         self._drstatus_onoff = "off"
         self._drstatus_optout = "off"
         self._have_stat: bool = (
-            self._is_wall
-            or self._is_load
-            or self._is_wifi_load
-            or self._is_tank_load
-            or self._is_wifi_tank_load
+            self._is_wall or self._is_load or self._is_wifi_load or self._is_tank_load or self._is_wifi_tank_load
         )
         self._hour_kwh: float = initial_stats["hour_kwh"]
         self._hourly_kwh_count: float = initial_stats["hourly_kwh_count"]
@@ -2679,7 +2675,7 @@ class Neviweb130DeviceAttributeSwitch(CoordinatorEntity[Neviweb130Coordinator], 
     _ATTRIBUTE_METHODS: ClassVar[
         dict[
             str,
-            Callable[["Neviweb130DeviceAttributeSwitch", bool], Awaitable[bool]],
+            Callable[[Neviweb130DeviceAttributeSwitch, bool], Awaitable[bool]],
         ]
     ] = {
         "action_close": lambda self, state: self._client.async_set_sensor_closure_action(self._id, state),
