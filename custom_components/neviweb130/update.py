@@ -9,6 +9,7 @@ import shutil
 import tempfile
 import zipfile
 from datetime import timedelta
+from functools import partial
 from typing import Any
 
 import aiohttp
@@ -481,7 +482,7 @@ class Neviweb130UpdateEntity(UpdateEntity):
                 asset_sha = next((a for a in valid_assets if a["name"].endswith(".sha256")), None)
 
                 if not asset_zip or not asset_sha:
-                    raise Exception("ZIP or SHA256 asset not found in GitHub release")
+                    raise ValueError("ZIP or SHA256 asset not found in GitHub release")
 
                 # 2.2 Download SHA256
                 async with session.get(asset_sha["browser_download_url"]) as resp:
@@ -587,11 +588,9 @@ class Neviweb130UpdateEntity(UpdateEntity):
                 dst = os.path.join(self._target_dir, item)
 
                 if await self.hass.async_add_executor_job(os.path.isdir, src):
-
-                    def _copytree_src_dst() -> None:
-                        shutil.copytree(src, dst, dirs_exist_ok=True)
-
-                    await self.hass.async_add_executor_job(_copytree_src_dst)
+                    await self.hass.async_add_executor_job(
+                        partial(shutil.copytree, src, dst, dirs_exist_ok=True)
+                    )
                 else:
                     await self.hass.async_add_executor_job(shutil.copy2, src, dst)
 
