@@ -138,9 +138,9 @@ async def async_validate_input(data: dict[str, Any]) -> dict[str, Any]:
     except CannotConnect as exc:
         _LOGGER.debug("Error in Neviweb test connection, check email and password...")
         raise CannotConnect(str(exc)) from exc
-    except PyNeviweb130Error as exc:
+    except PyNeviweb130Error:
         _LOGGER.debug("Network error during Neviweb test connection")
-        raise exc
+        raise
 
     return {
         CONF_PREFIX: prefi,
@@ -546,9 +546,14 @@ class Neviweb130OptionsFlowHandler(config_entries.OptionsFlow):
 
         # Unicity : Check other entry
         for entry in self.hass.config_entries.async_entries("neviweb130"):
-            if entry.entry_id != self._config_entry.entry_id:
-                if entry.data.get("prefix") == prefix or entry.options.get("prefix") == prefix:
-                    return "duplicate_prefix"
+            if (
+                entry.entry_id != self._config_entry.entry_id
+                and (
+                    entry.data.get("prefix") == prefix
+                    or entry.options.get("prefix") == prefix
+                )
+            ):
+                return "duplicate_prefix"
 
         return None
 
@@ -596,9 +601,9 @@ class Neviweb130OptionsFlowHandler(config_entries.OptionsFlow):
                     },
                 )
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             msg = await translate_error(self.hass, "neviweb130_reload_error", error=str(e))
-            _LOGGER.error("Failed to reload integration: %s", str(e))
+            _LOGGER.exception("Failed to reload integration")
             await self.hass.services.async_call(
                 "persistent_notification",
                 "create",
