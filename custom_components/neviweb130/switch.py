@@ -991,9 +991,7 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         self._drstatus_active = "off"
         self._drstatus_onoff = "off"
         self._drstatus_optout = "off"
-        self._have_stat: bool = (
-            self._is_wall or self._is_load or self._is_wifi_load or self._is_tank_load or self._is_wifi_tank_load
-        )
+        self._is_wall or self._is_load or self._is_wifi_load or self._is_tank_load or self._is_wifi_tank_load
         self._hour_kwh: float = initial_stats["hour_kwh"]
         self._hourly_kwh_count: float = initial_stats["hourly_kwh_count"]
         self._input_1_off_delay: str | None = None
@@ -1460,7 +1458,7 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
     async def async_set_on_off_input_delay(self, value):
         """Set input 1 or 2 on/off delay in seconds."""
         val = value["delay"]
-        delay = [v for k, v in HA_TO_NEVIWEB_DELAY.items() if k == val][0]
+        delay = HA_TO_NEVIWEB_DELAY[val]
         await self._client.async_set_on_off_input_delay(value["id"], delay, value["onoff"], value["input_number"])
         if value["input_number"] == 1:
             match value["onoff"]:
@@ -2599,10 +2597,9 @@ class Neviweb130ControllerSwitch(Neviweb130Switch):
         return self._ext_temp
 
     @property
-    def low_temp_status(self):
-        if self._low_temp_status:
-            return True
-        return False
+    def low_temp_status(self) -> bool:
+        """Return the low temperature status."""
+        return bool(self._low_temp_status)
 
     @property
     def room_humidity(self):
@@ -2779,12 +2776,11 @@ class Neviweb130DeviceAttributeSwitch(CoordinatorEntity[Neviweb130Coordinator], 
             else:
                 _LOGGER.warning("Failed to set '%s' to %s", self._attribute, state)
 
-        except (ClientError, TimeoutError, OSError, SilentAttributeIgnoreError, HomeAssistantError) as err:
+        except (ClientError, TimeoutError, OSError, SilentAttributeIgnoreError, HomeAssistantError):
             _LOGGER.exception(
-                "Error while setting '%s' to %s: %s",
+                "Error while setting '%s' to %s",
                 self._attribute,
                 state,
-                err,
             )
 
     async def async_turn_on(self, **kwargs):
