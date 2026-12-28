@@ -2284,7 +2284,7 @@
   "issues": {
     "records_mismatch": {
       "title": "Les données d'énergie de {device} ne concordent pas",
-      "description": "Les données de Neviweb pour cet appareil se contredisent. Les valeurs sont conservées telles que reçues.\n\n{details}\n\nMerci de le signaler sur https://github.com/claudegel/sinope-130/issues"
+      "description": "Les données de Neviweb pour cet appareil se contredisent. Les valeurs sont conservées telles que reçues.\n\n{details}\n\nMerci de le signaler sur {url}"
     },
     "dangerous_attribute_change": {
       "title": "Modification d’attribut risquée",

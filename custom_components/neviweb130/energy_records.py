@@ -42,6 +42,7 @@ _LOGGER = logging.getLogger(__name__)
 HOUR = timedelta(hours=1)
 DAY = timedelta(days=1)
 _EPOCH = datetime(2000, 1, 1, tzinfo=UTC)
+ISSUES_URL = "https://github.com/claudegel/sinope-130/issues"
 
 # Convention: a "usage" is always an integer, in Wh for electricity and in mL for water: the finest
 # units Neviweb reports. Only what leaves this module is converted: the line to kWh or m³, and the
@@ -379,7 +380,11 @@ class EnergyRecords:
                 is_fixable=False,
                 severity=IssueSeverity.WARNING,
                 translation_key="records_mismatch",
-                translation_placeholders={"device": self.name, "details": "\n".join(self._problems.values())},
+                translation_placeholders={
+                    "device": self.name,
+                    "details": "\n".join(self._problems.values()),
+                    "url": ISSUES_URL,
+                },
             )
         else:
             async_delete_issue(self.hass, DOMAIN, issue_id)
