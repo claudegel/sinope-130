@@ -1360,8 +1360,15 @@ class Neviweb130WifiValve(Neviweb130Valve):
                         self._valve_status = STATE_VALVE_STATUS if self._valve_info_status == "opened" else "closed"
                     else:
                         motor_pos = device_data.get(ATTR_MOTOR_POS)
-                        if not ignore_early_update(self._name, self._last_valve_change, ATTR_MOTOR_POS, motor_pos):
-                            self._valve_status = STATE_VALVE_STATUS if motor_pos == 100 else "closed"
+                        if motor_pos is not None and not ignore_early_update(
+                            self._name,
+                            self._last_valve_change,
+                            ATTR_MOTOR_POS,
+                            motor_pos,
+                        ):
+                            self._valve_status = (
+                                STATE_VALVE_STATUS if motor_pos == 100 else "closed"
+                            )
                     self._onoff = "on" if self._valve_status == STATE_VALVE_STATUS else MODE_OFF
                     self._temp_alert = device_data[ATTR_TEMP_ALARM]
                     self._battery_voltage = (
