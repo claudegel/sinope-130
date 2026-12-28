@@ -347,12 +347,16 @@ class Neviweb130DeviceAttributeBinarySensor(CoordinatorEntity[Neviweb130Coordina
     @property
     def icon(self) -> str | None:
         """Return the icon to use in the frontend, if any."""
+        is_on = self.is_on
+
+        if is_on is None:
+            return super().icon
 
         # Priority to icon_fn if defined
         if self.entity_description.icon_fn:
             try:
                 device_obj = self.coordinator.data.get(self._id)
-                return self.entity_description.icon_fn(self.is_on, device_obj, self._attribute)
+                return self.entity_description.icon_fn(is_on, device_obj, self._attribute)
             except Exception as exc:  # noqa: BLE001
                 _LOGGER.warning("icon_fn error for %s: %s", self._attr_unique_id, exc)
 
@@ -364,7 +368,7 @@ class Neviweb130DeviceAttributeBinarySensor(CoordinatorEntity[Neviweb130Coordina
             # Fallback to default icon
             return super().icon
 
-        return on_icon if self.is_on else off_icon
+        return on_icon if is_on else off_icon
 
     @property
     def is_on(self) -> bool | None:
