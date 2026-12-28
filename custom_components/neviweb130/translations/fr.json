@@ -423,8 +423,8 @@
       "flow_unit": {
         "name": "Unité du débitmètre",
         "state": {
-          "L": "Litre",
-          "m³": "Mètre Cube"
+          "liter": "Litre",
+          "cubic_meter": "Mètre Cube"
         }
       },
       "fuel_alert": {
@@ -443,7 +443,7 @@
       "hc_second_display": {
         "name": "Affichage secondaire",
         "state": {
-          "exteriorTemperature": "Température extérieure",
+          "exteriortemperature": "Température extérieure",
           "setpoint": "Consigne",
           "none": "Température ambiante"
         }
@@ -529,7 +529,7 @@
         "name": "Affichage secondaire",
         "state": {
           "default": "Automatique",
-          "exteriorTemperature": "Température extérieure",
+          "exteriortemperature": "Température extérieure",
           "setpoint": "Consigne"
         }
       },

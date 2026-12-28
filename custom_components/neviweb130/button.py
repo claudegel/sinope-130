@@ -5,8 +5,9 @@ Support for Neviweb attributes buttons for devices connected via GT130 and Wi-Fi
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import ClassVar, Final
 
 from homeassistant.components.button import ButtonDeviceClass, ButtonEntity, ButtonEntityDescription
 from homeassistant.config_entries import ConfigEntry
@@ -17,7 +18,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import ALL_MODEL, DOMAIN, MANUFACTURER, MODEL_ATTRIBUTES
+from .const import DOMAIN, FULL_MODEL, MANUFACTURER, MODEL_ATTRIBUTES
 from .coordinator import Neviweb130Coordinator
 from .helpers import NamingHelper
 
@@ -46,7 +47,10 @@ BUTTON_TYPES: Final[tuple[Neviweb130ButtonEntityDescription, ...]] = (
 
 
 def get_attributes_for_model(model):
-    return MODEL_ATTRIBUTES.get(model, {}).get("button", [])
+    """Select entity attributes specific for this model."""
+    result = MODEL_ATTRIBUTES.get(model, {}).get("button", [])
+    _LOGGER.debug("Button entities found for model %s = %s", model, result)
+    return result
 
 
 def create_attribute_buttons(hass, entry, data, coordinator, device_registry):
@@ -71,7 +75,7 @@ def create_attribute_buttons(hass, entry, data, coordinator, device_registry):
 
         for device_info in gateway_data:
             model = device_info["signature"]["model"]
-            if model not in ALL_MODEL:
+            if model not in FULL_MODEL:
                 continue
 
             device_id = str(device_info["id"])
@@ -143,7 +147,12 @@ class Neviweb130DeviceAttributeButton(CoordinatorEntity[Neviweb130Coordinator], 
     _attr_has_entity_name = True
     _attr_should_poll = True
 
-    _ATTRIBUTE_METHODS: dict[str, Any] = {
+    _ATTRIBUTE_METHODS: ClassVar[
+        dict[
+            str,
+            Callable[[Neviweb130DeviceAttributeButton], Awaitable[bool]],
+        ]
+    ] = {
         # "fan_filter_remain": lambda self: self._client.async_set_fan_filter_reminder(self._id),
         # ...
     }

@@ -5,8 +5,9 @@ Support for Neviweb attributes numbers for devices connected via GT130 and Wi-Fi
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Final, override
+from typing import Any, ClassVar, Final, override
 
 from homeassistant.components.number import NumberEntity, NumberEntityDescription
 from homeassistant.components.number.const import NumberDeviceClass, NumberMode
@@ -18,7 +19,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import ALL_MODEL, DOMAIN, MANUFACTURER, MODEL_ATTRIBUTES, RISKY_ATTRIBUTES
+from .const import DOMAIN, FULL_MODEL, MANUFACTURER, MODEL_ATTRIBUTES, RISKY_ATTRIBUTES
 from .coordinator import Neviweb130Coordinator
 from .helpers import NamingHelper, create_risky_issue
 
@@ -264,7 +265,10 @@ NUMBER_TYPES: Final[tuple[Neviweb130NumberEntityDescription, ...]] = (
 
 
 def get_attributes_for_model(model):
-    return MODEL_ATTRIBUTES.get(model, {}).get("number", [])
+    """Select entity attributes specific for this model."""
+    result = MODEL_ATTRIBUTES.get(model, {}).get("number", [])
+    _LOGGER.debug("Number entities found for model %s = %s", model, result)
+    return result
 
 
 def create_attribute_numbers(hass, entry, data, coordinator, device_registry):
@@ -289,7 +293,7 @@ def create_attribute_numbers(hass, entry, data, coordinator, device_registry):
 
         for device_info in gateway_data:
             model = device_info["signature"]["model"]
-            if model not in ALL_MODEL:
+            if model not in FULL_MODEL:
                 continue
 
             device_id = str(device_info["id"])
@@ -363,7 +367,15 @@ class Neviweb130DeviceAttributeNumber(CoordinatorEntity[Neviweb130Coordinator], 
     _attr_should_poll = True
     _attr_entity_category = EntityCategory.CONFIG
 
-    _ATTRIBUTE_METHODS = {
+    _client: Any
+    _id: str
+
+    _ATTRIBUTE_METHODS: ClassVar[
+        dict[
+            str,
+            Callable[[Neviweb130DeviceAttributeNumber, float], Awaitable[bool]],
+        ]
+    ] = {
         "auxiliary_load": lambda self, value: self._client.async_set_auxiliary_load(self._id, "on", value),
         "brightness": lambda self, value: self._client.async_set_brightness(self._id, value),
         "intensity_min": lambda self, value: self._client.async_set_light_min_intensity(self._id, value),
@@ -390,7 +402,7 @@ class Neviweb130DeviceAttributeNumber(CoordinatorEntity[Neviweb130Coordinator], 
         "max_temp": lambda self, value: self._client.async_set_setpoint_max(self._id, value),
         "min_cool_temp": lambda self, value: self._client.async_set_cool_setpoint_min(self._id, value),
         "min_temp": lambda self, value: self._client.async_set_setpoint_min(self._id, value),
-        "primary_load": lambda self, value: self._client.async_set_primary_load(self, value),
+        "primary_load": lambda self, value: self._client.async_set_primary_load(self._id, value),
         "temp_offset_heat": lambda self, value: self._client.async_set_temperature_offset(self._id, value, self.is_HC),
         "water_remaining_time": lambda self, value: self._client.async_set_remaining_time(self._id, value),
         "setpoint_away": lambda self, value: self._client.async_set_room_setpoint_away(self._id, value),

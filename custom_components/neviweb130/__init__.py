@@ -54,7 +54,7 @@ from .helpers import (
 
 # Exposed for Home Assistant YAML validation.
 from .schema import (
-    CONFIG_SCHEMA,  # noqa: F401
+    CONFIG_SCHEMA,
     PLATFORMS,
 )
 from .schema import HOMEKIT_MODE as DEFAULT_HOMEKIT_MODE
@@ -64,6 +64,8 @@ from .schema import PREFIX as DEFAULT_PREFIX
 from .schema import SAFE_MODE as DEFAULT_SAFE_MODE
 from .schema import SCAN_INTERVAL_SCHEMA as DEFAULT_SCAN_INTERVAL
 from .session_manager import SessionManager
+
+__all__ = ["CONFIG_SCHEMA"]
 
 LOG_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../neviweb130_log.txt"))
 _LOGGER = logging.getLogger(__name__)
@@ -336,7 +338,7 @@ def parse_scan_interval(scan_interval):
         h, m, s = map(int, scan_interval.split(":"))
         return timedelta(hours=h, minutes=m, seconds=s)
     else:
-        raise ValueError("Invalid scan interval format")
+        raise TypeError("Invalid scan interval format")
 
 
 def get_scan_interval(entry: ConfigEntry) -> timedelta:

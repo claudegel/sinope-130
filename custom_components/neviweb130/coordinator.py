@@ -1770,12 +1770,12 @@ class Neviweb130Client:
     async def async_set_flow_unit(self, device_id: str | int, unit: str) -> bool:
         """Set local flow unit ('L' or 'm³') for a valve without calling Neviweb API."""
         dev_key = str(device_id)
-        stats_store = self._hass.data.get(DOMAIN, {}).get("stats_store")
+        stats_store = self.hass.data.get(DOMAIN, {}).get("stats_store")
         if stats_store:
             stats_store.set_device_flow_unit(dev_key, unit)
 
         # Mettre à jour l'objet valve et coordinator.data immédiatement
-        for entry_data in self._hass.data.get(DOMAIN, {}).values():
+        for entry_data in self.hass.data.get(DOMAIN, {}).values():
             if isinstance(entry_data, dict) and "coordinator" in entry_data:
                 coord = entry_data["coordinator"]
                 for dev in coord._devices:
@@ -1856,13 +1856,13 @@ class Neviweb130Client:
         _LOGGER.debug("auxiliary_load.data = %s", data)
         return await self.async_set_device_attributes(device_id, data)
 
-    async def async_set_primary_load(self, load: int) -> bool:
+    async def async_set_primary_load(self, device_id: str, load: int) -> bool:
         """Set primary output load for devices that do not have hardware to measure it."""
         data = {ATTR_OUTPUT1: load}
         _LOGGER.debug("primary_load.data = %s", data)
         return await self.async_set_device_attributes(device_id, data)
 
-    async def async_set_aux_config(self, conf: str) -> bool:
+    async def async_set_aux_config(self, device_id: str, conf: str) -> bool:
         """Set auxiliary heat config, slave or off."""
         data = {ATTR_FLOOR_AUX: conf}
         _LOGGER.debug("auxiliary config = %s", data)

@@ -1777,7 +1777,7 @@ def neviweb_to_ha_mode(mode: str) -> HVACMode:
     return hvac
 
 
-def neviweb_to_ha_display2(display: str) -> str:
+def neviweb_to_ha_display2(display: str | None) -> str | None:
     """Convert Neviweb display2 values to Ha values."""
 
     if display is None:
@@ -1936,7 +1936,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._cycle_length_output2_value: str | None = None
         initial_stats = self._stats_store.get_device(self._id)
         self._daily_kwh_count: float = initial_stats["daily_kwh_count"]
-        self._display2 = None
+        self._display2: str | None = None
         self._display_conf = None
         self._drsetpoint_status = "off"
         self._drsetpoint_value = 0
@@ -2245,7 +2245,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
 
     @property
     def total_kwh_count(self):
-        """Return total energy cosumed."""
+        """Return total energy consumed."""
         if self._total_kwh_count is not None:
             return self._total_kwh_count
         return None
@@ -2631,7 +2631,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         if self._target_temp is not None:
             temp = self._target_temp + self._drsetpoint_value
         else:
-            return
+            return None
 
         if temp < self._min_temp:
             return self._min_temp
@@ -2647,7 +2647,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         if self._target_cool is not None:
             temp = self._target_cool
         else:
-            return
+            return None
 
         # valeurs min/max guarantees float
         cool_min = self._cool_min if self._cool_min is not None else 15.0
@@ -2690,7 +2690,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
     def hvac_action(self) -> str | HVACAction | None:  # type: ignore[override]
         """Return current HVAC action."""
         if self._cur_temp is None or self._target_temp is None:
-            return
+            return None
         gap = self._target_temp - self._cur_temp
         if self._target_cool is not None:
             cool_gap = self._target_cool - self._cur_temp
@@ -3315,6 +3315,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
 
         def _handle_hc_runtime(hourly_raw: dict[str, Any]) -> None:
             stats_map = {"hourly": hourly_raw}
+
             for prefix in RUNTIME_PREFIXES:
                 if prefix in stats_map:
                     update_runtime_stats(self, stats_map[prefix], TH6_MODES_VALUES, prefix)
@@ -6329,7 +6330,7 @@ class Neviweb130HPThermostat(Neviweb130Thermostat):
         """Return the temperature we try to reach less Eco Sinope dr_setpoint delta."""
 
         if self._target_temp is None:
-            return
+            return None
 
         # Default temp
         temp = self._target_temp
@@ -7725,7 +7726,7 @@ class Neviweb130HeatCoolThermostat(Neviweb130Thermostat):
                 return self._target_temp + self._drsetpoint_value
 
         # In HEAT_COOL or AUTO mode, this should be None
-        return
+        return None
 
     @property
     @override
@@ -7892,7 +7893,7 @@ class Neviweb130HeatCoolThermostat(Neviweb130Thermostat):
 
         if temperature_low is not None:
             temperature_low = max(temperature_low, self._min_temp)
-            if self.hvac_mode == HVACMode.HEAT_COOL:
+            if self.hvac_mode == HVACMode.HEAT_COOL and self._target_cool is not None:
                 temperature_low = min(temperature_low, self._target_cool - self._heatcool_setpoint_delta)
             else:
                 temperature_low = min(temperature_low, self._max_temp)
@@ -7906,7 +7907,7 @@ class Neviweb130HeatCoolThermostat(Neviweb130Thermostat):
 
         if temperature_high is not None:
             temperature_high = min(temperature_high, self._cool_max)
-            if self.hvac_mode == HVACMode.HEAT_COOL:
+            if self.hvac_mode == HVACMode.HEAT_COOL and self._target_temp is not None:
                 temperature_high = max(temperature_high, self._target_temp + self._heatcool_setpoint_delta)
             else:
                 temperature_high = max(temperature_high, self._cool_min)

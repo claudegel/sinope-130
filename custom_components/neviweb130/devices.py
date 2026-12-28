@@ -116,8 +116,8 @@ class NeviwebDeviceStatsStore:
             backup_file = f"{legacy_file}.v1.bak"
             await self.hass.async_add_executor_job(os.replace, legacy_file, backup_file)
 
-        except Exception as err:
-            _LOGGER.error("Failed to migrate legacy stats file %s: %s", legacy_file, err)
+        except Exception:
+            _LOGGER.exception("Failed to migrate legacy stats file %s", legacy_file)
 
     def get_device(self, device_id: str | int, create: bool = False) -> dict[str, Any]:
         """Get stats dict for a device without polluting the store unless create=True."""
