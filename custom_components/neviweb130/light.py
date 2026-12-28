@@ -20,8 +20,9 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Mapping
 from threading import Lock
-from typing import Any, Mapping, override
+from typing import Any, override
 
 from homeassistant.components.light import ATTR_BRIGHTNESS, ATTR_BRIGHTNESS_PCT, ColorMode, LightEntity
 from homeassistant.components.recorder.models import StatisticMeanType
@@ -509,13 +510,11 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
         self._is_wifi: bool = False
         self._active: bool = True
         self._brightness_pct = 0
+        initial_stats = self._stats_store.get_device(self._id)
         self._daily_kwh_count: float = initial_stats["daily_kwh_count"]
         self._double_up = None
         self._error_code = None
-        self._have_stat: bool = (
-            self._is_light or self._is_dimmer or self._is_new_dimmer
-        )
-        initial_stats = self._stats_store.get_device(self._id)
+        self._have_stat: bool = self._is_light or self._is_dimmer or self._is_new_dimmer
         self._hour_kwh: float = initial_stats["hour_kwh"]
         self._hourly_kwh_count: float = initial_stats["hourly_kwh_count"]
         self._intensity_min = None
@@ -711,7 +710,7 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
 
     @property
     def total_kwh_count(self):
-        """Return total energy cosumed."""
+        """Return total energy consumed."""
         if self._total_kwh_count is not None:
             return self._total_kwh_count
         return None
@@ -1362,24 +1361,27 @@ class Neviweb130NewDimmer(Neviweb130Light):
                         self._keypad = lock_to_ha(device_data[ATTR_KEYPAD])
                         self._wattage = device_data[ATTR_WATTAGE_INSTANT]
                         self._timer = neviweb_to_ha_timer(device_data[ATTR_TIMER])
-                        if ATTR_ERROR_CODE_SET1 in device_data and len(device_data[ATTR_ERROR_CODE_SET1]) > 0:
-                            if device_data[ATTR_ERROR_CODE_SET1]["raw"] != 0:
-                                self._error_code = device_data[ATTR_ERROR_CODE_SET1]["raw"]
-                                msg = await translate_error(
-                                    self.hass,
-                                    "error_code",
-                                    code=str(device_data[ATTR_ERROR_CODE_SET1]["raw"]),
-                                    message="",
-                                    name=self._name,
-                                    id=self._id,
-                                    sku=self._sku,
-                                )
-                                await async_notify_critical(
-                                    self.hass,
-                                    msg,
-                                    title=f"Neviweb130 integration {VERSION}",
-                                    notification_id="neviweb130_error_code",
-                                )
+                        if (
+                            ATTR_ERROR_CODE_SET1 in device_data
+                            and len(device_data[ATTR_ERROR_CODE_SET1]) > 0
+                            and device_data[ATTR_ERROR_CODE_SET1]["raw"] != 0
+                        ):
+                            self._error_code = device_data[ATTR_ERROR_CODE_SET1]["raw"]
+                            msg = await translate_error(
+                                self.hass,
+                                "error_code",
+                                code=str(device_data[ATTR_ERROR_CODE_SET1]["raw"]),
+                                message="",
+                                name=self._name,
+                                id=self._id,
+                                sku=self._sku,
+                            )
+                            await async_notify_critical(
+                                self.hass,
+                                msg,
+                                title=f"Neviweb130 integration {VERSION}",
+                                notification_id="neviweb130_error_code",
+                            )
                         self._rssi = device_data[ATTR_RSSI]
                         self._led_on_color = (
                             str(device_data[ATTR_LED_ON_COLOR]["red"])

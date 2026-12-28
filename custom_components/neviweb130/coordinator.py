@@ -1,8 +1,9 @@
 """The data update coordinator for neviweb130."""
 
 import logging
+from collections.abc import Mapping
 from http.cookies import SimpleCookie
-from typing import Any, Mapping, Union
+from typing import Any
 
 import aiohttp
 from aiohttp import ClientSession
@@ -57,7 +58,6 @@ from .const import (
     ATTR_FLOOR_MAX,
     ATTR_FLOOR_MIN,
     ATTR_FLOOR_MODE,
-    ATTR_FLOOR_OUTPUT1,
     ATTR_FLOOR_OUTPUT2,
     ATTR_FLOOR_SENSOR,
     ATTR_FLOW_ALARM1_LENGTH,
@@ -1693,7 +1693,7 @@ class Neviweb130Client:
 
     async def async_set_flow_meter_model(self, device_id: str, model: str | None) -> bool:
         """Set flow meter model connected to the Sedna valve 2e gen."""
-        data: dict[str, Union[dict[str, int], bool]]
+        data: dict[str, dict[str, int] | bool]
         model_val = ha_to_neviweb_flow(model)
         if model_val == "FS4222":
             data = {
@@ -1770,12 +1770,12 @@ class Neviweb130Client:
     async def async_set_flow_unit(self, device_id: str | int, unit: str) -> bool:
         """Set local flow unit ('L' or 'm³') for a valve without calling Neviweb API."""
         dev_key = str(device_id)
-        stats_store = self._hass.data.get(DOMAIN, {}).get("stats_store")
+        stats_store = self.hass.data.get(DOMAIN, {}).get("stats_store")
         if stats_store:
             stats_store.set_device_flow_unit(dev_key, unit)
 
         # Mettre à jour l'objet valve et coordinator.data immédiatement
-        for entry_data in self._hass.data.get(DOMAIN, {}).values():
+        for entry_data in self.hass.data.get(DOMAIN, {}).values():
             if isinstance(entry_data, dict) and "coordinator" in entry_data:
                 coord = entry_data["coordinator"]
                 for dev in coord._devices:
@@ -1856,13 +1856,13 @@ class Neviweb130Client:
         _LOGGER.debug("auxiliary_load.data = %s", data)
         return await self.async_set_device_attributes(device_id, data)
 
-    async def async_set_primary_load(self, load: int) -> bool:
+    async def async_set_primary_load(self, device_id: str, load: int) -> bool:
         """Set primary output load for devices that do not have hardware to measure it."""
         data = {ATTR_OUTPUT1: load}
         _LOGGER.debug("primary_load.data = %s", data)
         return await self.async_set_device_attributes(device_id, data)
 
-    async def async_set_aux_config(self, conf: str) -> bool:
+    async def async_set_aux_config(self, device_id: str, conf: str) -> bool:
         """Set auxiliary heat config, slave or off."""
         data = {ATTR_FLOOR_AUX: conf}
         _LOGGER.debug("auxiliary config = %s", data)

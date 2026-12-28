@@ -31,9 +31,10 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from threading import Lock
-from typing import Any, Callable, Mapping, cast, override
+from typing import Any, ClassVar, cast, override
 
 from aiohttp import ClientError
 from homeassistant.components.recorder.models import StatisticMeanType
@@ -991,11 +992,7 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         self._drstatus_onoff = "off"
         self._drstatus_optout = "off"
         self._have_stat: bool = (
-            self._is_wall
-            or self._is_load
-            or self._is_wifi_load
-            or self._is_tank_load
-            or self._is_wifi_tank_load
+            self._is_wall or self._is_load or self._is_wifi_load or self._is_tank_load or self._is_wifi_tank_load
         )
         self._hour_kwh: float = initial_stats["hour_kwh"]
         self._hourly_kwh_count: float = initial_stats["hourly_kwh_count"]
@@ -1186,7 +1183,7 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
 
     @property
     def total_kwh_count(self):
-        """Return total energy cosumed."""
+        """Return total energy consumed."""
         if self._total_kwh_count is not None:
             return self._total_kwh_count
         return None
@@ -1463,7 +1460,7 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
     async def async_set_on_off_input_delay(self, value):
         """Set input 1 or 2 on/off delay in seconds."""
         val = value["delay"]
-        delay = [v for k, v in HA_TO_NEVIWEB_DELAY.items() if k == val][0]
+        delay = HA_TO_NEVIWEB_DELAY[val]
         await self._client.async_set_on_off_input_delay(value["id"], delay, value["onoff"], value["input_number"])
         if value["input_number"] == 1:
             match value["onoff"]:
@@ -2602,10 +2599,9 @@ class Neviweb130ControllerSwitch(Neviweb130Switch):
         return self._ext_temp
 
     @property
-    def low_temp_status(self):
-        if self._low_temp_status:
-            return True
-        return False
+    def low_temp_status(self) -> bool:
+        """Return the low temperature status."""
+        return bool(self._low_temp_status)
 
     @property
     def room_humidity(self):
@@ -2675,7 +2671,15 @@ class Neviweb130DeviceAttributeSwitch(CoordinatorEntity[Neviweb130Coordinator], 
     _attr_has_entity_name = True
     _attr_should_poll = True
 
-    _ATTRIBUTE_METHODS = {
+    _client: Any
+    _id: str
+
+    _ATTRIBUTE_METHODS: ClassVar[
+        dict[
+            str,
+            Callable[[Neviweb130DeviceAttributeSwitch, bool], Awaitable[bool]],
+        ]
+    ] = {
         "action_close": lambda self, state: self._client.async_set_sensor_closure_action(self._id, state),
         "alert_temp": lambda self, state: self._client.async_set_switch_temp_alert(self._id, 1 if state else 0),
         "aux_heat_config": lambda self, state: self._client.async_set_aux_config(self._id, "slave" if state else "off"),
@@ -2777,12 +2781,11 @@ class Neviweb130DeviceAttributeSwitch(CoordinatorEntity[Neviweb130Coordinator], 
             else:
                 _LOGGER.warning("Failed to set '%s' to %s", self._attribute, state)
 
-        except (ClientError, TimeoutError, OSError, SilentAttributeIgnoreError, HomeAssistantError) as err:
+        except (ClientError, TimeoutError, OSError, SilentAttributeIgnoreError, HomeAssistantError):
             _LOGGER.exception(
-                "Error while setting '%s' to %s: %s",
+                "Error while setting '%s' to %s",
                 self._attribute,
                 state,
-                err,
             )
 
     async def async_turn_on(self, **kwargs):

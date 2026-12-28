@@ -28,9 +28,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Mapping
 from enum import StrEnum
 from threading import Lock
-from typing import Any, Mapping, cast, override
+from typing import Any, cast, override
 
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.sensor import SensorDeviceClass
@@ -828,7 +829,7 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
 
     @property
     def total_flow_count(self):
-        """Return total water volume cosumed."""
+        """Return total water volume consumed."""
         if self._total_kwh_count is not None:
             return round(self._total_kwh_count * self._flow_factor, 3)
         return None
@@ -1228,7 +1229,7 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         elif error_data == "DVCUNVLB":
             msg = await translate_error(self.hass, "update_stopped", name=self._name, id=self._id, sku=self._sku)
             if self._notify == "logging" or self._notify == "both":
-                _LOGGER.warning("%s:", error_data, msg)
+                _LOGGER.warning(msg)
                 _LOGGER.warning(
                     "You can re-activate device %s with "
                     + "service.neviweb130_set_activation or wait 20 minutes "
@@ -1359,7 +1360,12 @@ class Neviweb130WifiValve(Neviweb130Valve):
                         self._valve_status = STATE_VALVE_STATUS if self._valve_info_status == "opened" else "closed"
                     else:
                         motor_pos = device_data.get(ATTR_MOTOR_POS)
-                        if not ignore_early_update(self._name, self._last_valve_change, ATTR_MOTOR_POS, motor_pos):
+                        if motor_pos is not None and not ignore_early_update(
+                            self._name,
+                            self._last_valve_change,
+                            ATTR_MOTOR_POS,
+                            motor_pos,
+                        ):
                             self._valve_status = STATE_VALVE_STATUS if motor_pos == 100 else "closed"
                     self._onoff = "on" if self._valve_status == STATE_VALVE_STATUS else MODE_OFF
                     self._temp_alert = device_data[ATTR_TEMP_ALARM]
@@ -1440,12 +1446,11 @@ class Neviweb130WifiValve(Neviweb130Valve):
                     else:
                         closure = device_data.get(ATTR_VALVE_CLOSURE, {})
                         self._valve_closure = closure.get("source", self._valve_closure)
-                    if self._flowmeter_multiplier not in (None, 0):
-                        if not self._have_stat:
-                            self._have_stat = True
-                            scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
-                            if scheduler:
-                                scheduler.register_entity(self)
+                    if self._flowmeter_multiplier not in (None, 0) and not self._have_stat:
+                        self._have_stat = True
+                        scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
+                        if scheduler:
+                            scheduler.register_entity(self)
 
                 else:
                     _LOGGER.warning(
@@ -1697,12 +1702,11 @@ class Neviweb130MeshValve(Neviweb130Valve):
                     self._batt_status_normal = device_data.get(ATTR_BATT_STATUS_NORMAL, self._batt_status_normal)
                     self._rssi = device_data.get(ATTR_RSSI, self._rssi)
                     self._flowmeter_enabled = device_data.get(ATTR_FLOW_ENABLED, self._flowmeter_enabled)
-                    if self._flowmeter_multiplier not in (None, 0):
-                        if not self._have_stat:
-                            self._have_stat = True
-                            scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
-                            if scheduler:
-                                scheduler.register_entity(self)
+                    if self._flowmeter_multiplier not in (None, 0) and not self._have_stat:
+                        self._have_stat = True
+                        scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
+                        if scheduler:
+                            scheduler.register_entity(self)
                     if (
                         ATTR_ERROR_CODE_SET1 in device_data
                         and device_data[ATTR_ERROR_CODE_SET1]
@@ -1950,12 +1954,11 @@ class Neviweb130WifiMeshValve(Neviweb130Valve):
                     self._flow_alarm_2 = device_data.get(ATTR_FLOW_ALARM2, self._flow_alarm_2)
                     self._temp_action_low = device_data.get(ATTR_TEMP_ACTION_LOW, self._temp_action_low)
                     self._batt_action_low = device_data.get(ATTR_BATT_ACTION_LOW, self._batt_action_low)
-                    if self._flowmeter_multiplier not in (None, 0):
-                        if not self._have_stat:
-                            self._have_stat = True
-                            scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
-                            if scheduler:
-                                scheduler.register_entity(self)
+                    if self._flowmeter_multiplier not in (None, 0) and not self._have_stat:
+                        self._have_stat = True
+                        scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
+                        if scheduler:
+                            scheduler.register_entity(self)
 
                 else:
                     _LOGGER.warning(

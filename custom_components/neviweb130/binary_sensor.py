@@ -5,8 +5,9 @@ Support for Neviweb attributes binary sensors for devices connected via GT130 an
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Final
+from typing import Final
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
@@ -210,7 +211,10 @@ BINARY_SENSOR_TYPES: Final[tuple[Neviweb130BinarySensorEntityDescription, ...]] 
 
 
 def get_attributes_for_model(model):
-    return MODEL_ATTRIBUTES.get(model, {}).get("binary_sensor", [])
+    """Select entity attributes specific for this model."""
+    result = MODEL_ATTRIBUTES.get(model, {}).get("binary_sensor", [])
+    _LOGGER.debug("Binary_sensors entities found for model %s = %s", model, result)
+    return result
 
 
 def create_attribute_binary_sensors(hass, entry, data, coordinator, device_registry):
@@ -343,13 +347,17 @@ class Neviweb130DeviceAttributeBinarySensor(CoordinatorEntity[Neviweb130Coordina
     @property
     def icon(self) -> str | None:
         """Return the icon to use in the frontend, if any."""
+        is_on = self.is_on
+
+        if is_on is None:
+            return super().icon
 
         # Priority to icon_fn if defined
         if self.entity_description.icon_fn:
             try:
                 device_obj = self.coordinator.data.get(self._id)
-                return self.entity_description.icon_fn(self.is_on, device_obj, self._attribute)
-            except Exception as exc:
+                return self.entity_description.icon_fn(is_on, device_obj, self._attribute)
+            except Exception as exc:  # noqa: BLE001
                 _LOGGER.warning("icon_fn error for %s: %s", self._attr_unique_id, exc)
 
         # Fallback to Get icons from entity description
@@ -360,16 +368,16 @@ class Neviweb130DeviceAttributeBinarySensor(CoordinatorEntity[Neviweb130Coordina
             # Fallback to default icon
             return super().icon
 
-        return on_icon if self.is_on else off_icon
+        return on_icon if is_on else off_icon
 
     @property
-    def is_on(self):
+    def is_on(self) -> bool | None:
         """Return true if the binary sensor is on."""
         device_obj = self.coordinator.data.get(self._id)
         if device_obj and self.entity_description.is_on_fn:
             try:
                 return self.entity_description.is_on_fn(device_obj, self._attribute)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 _LOGGER.error(
                     "Error evaluating is_on for %s: %s",
                     self._attr_unique_id,
