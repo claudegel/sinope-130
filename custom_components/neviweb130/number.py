@@ -366,6 +366,9 @@ class Neviweb130DeviceAttributeNumber(CoordinatorEntity[Neviweb130Coordinator], 
     _attr_should_poll = True
     _attr_entity_category = EntityCategory.CONFIG
 
+    _client: Any
+    _id: str
+
     _ATTRIBUTE_METHODS: ClassVar[
         dict[
             str,
