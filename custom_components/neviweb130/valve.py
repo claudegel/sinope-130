@@ -1366,9 +1366,7 @@ class Neviweb130WifiValve(Neviweb130Valve):
                             ATTR_MOTOR_POS,
                             motor_pos,
                         ):
-                            self._valve_status = (
-                                STATE_VALVE_STATUS if motor_pos == 100 else "closed"
-                            )
+                            self._valve_status = STATE_VALVE_STATUS if motor_pos == 100 else "closed"
                     self._onoff = "on" if self._valve_status == STATE_VALVE_STATUS else MODE_OFF
                     self._temp_alert = device_data[ATTR_TEMP_ALARM]
                     self._battery_voltage = (
