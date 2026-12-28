@@ -444,8 +444,8 @@
       "flow_unit": {
         "name": "Flow Unit",
         "state": {
-          "L": "Liter",
-          "m³": "Cubic Meter"
+          "liter": "Liter",
+          "cubic_meter": "Cubic Meter"
         }
       },
       "fuel_alert": {
@@ -464,7 +464,7 @@
       "hc_second_display": {
         "name": "Second Display",
         "state": {
-          "exteriorTemperature": "Exterior temperature",
+          "exteriortemperature": "Exterior temperature",
           "setpoint": "Setpoint",
           "none": "Ambiant temperature"
         }
@@ -550,7 +550,7 @@
         "name": "Second Display",
         "state": {
           "default": "Automatic",
-          "exteriorTemperature": "Exterior temperature",
+          "exteriortemperature": "Exterior temperature",
           "setpoint": "Setpoint"
         }
       },
