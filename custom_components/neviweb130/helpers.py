@@ -1,6 +1,7 @@
 """Helpers for debugging and logger setup in neviweb130"""
 
 import asyncio
+import json
 import logging
 import os
 import shutil
@@ -131,6 +132,38 @@ async def _delete_file_later(path: str, delay: int):
 # ─────────────────────────────────────────────
 # Updater section
 # ─────────────────────────────────────────────
+
+# Where Marketplace keeps the repositories it tracks: the built-in Marketplace first, then the legacy HACS custom
+# integration. The built-in one adopts and deletes the HACS file, so only one of them is normally present.
+MARKETPLACE_REPOSITORIES_STORES = ("marketplace.repositories", "hacs.repositories")
+
+
+def is_installed_by_marketplace(hass: HomeAssistant) -> bool:
+    """Return True if Marketplace (built-in, or the legacy HACS) manages this integration.
+
+    Blocking: call from the executor.
+    """
+    for store in MARKETPLACE_REPOSITORIES_STORES:
+        path = hass.config.path(".storage", store)
+        try:
+            with open(path, encoding="utf-8") as file:
+                repositories = json.load(file).get("data", {})
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError, AttributeError) as err:
+            _LOGGER.debug("Could not read %s: %s", path, err)
+            return False
+
+        if not isinstance(repositories, dict):
+            return False
+        return any(
+            isinstance(repository, dict)
+            and repository.get("category") == "integration"
+            and repository.get("domain") == DOMAIN
+            and repository.get("installed")
+            for repository in repositories.values()
+        )
+    return False
 
 
 def has_breaking_changes(notes: str | None) -> bool:

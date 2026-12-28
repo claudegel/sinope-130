@@ -34,17 +34,11 @@ Documentation:
 
 {DOC_URL}
 
-To disable update notifications from Marketplace:
-Settings → Devices & Services → Entities
-Search for:
-update.sinope_neviweb130_update
-Open the entity, click on the configuration gear → ⚙️ and disable 'visible' option.
+When installed from Marketplace, updates are handled by Marketplace only.
+To use the built-in updater instead, set self_update: True in configuration.yaml.
 
-Pour désactiver les notifications de mise à jour par Marketplace:
-Paramètres → Appareils et services → Entités
-Rechercher :
-update.sinope_neviweb130_update
-Ouvrir l'entité, cliquez sur la molette de configuration → ⚙️ puis désactiver l'option 'visible'.
+Si installé via Marketplace, les mises à jour sont gérées par Marketplace seulement.
+Pour utiliser plutôt le système de mise à jour intégré, ajoutez self_update: True dans configuration.yaml.
 -------------------------------------------------------------------
 """
 
@@ -61,6 +55,7 @@ CONF_NETWORK3 = "network3"
 CONF_NOTIFY = "notify"
 CONF_PREFIX = "prefix"
 CONF_SAFE_MODE = "safe_mode"
+CONF_SELF_UPDATE = "self_update"
 CONF_STAT_INTERVAL = "stat_interval"
 
 # Neviweb clouds: value of the cloud option (also sent as login interface) -> API host

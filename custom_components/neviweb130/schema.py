@@ -117,6 +117,7 @@ from .const import (
     CONF_NOTIFY,
     CONF_PREFIX,
     CONF_SAFE_MODE,
+    CONF_SELF_UPDATE,
     CONF_STAT_INTERVAL,
     DOMAIN,
 )
@@ -336,6 +337,8 @@ CONFIG_SCHEMA = vol.Schema(
                 ),
                 vol.Optional(CONF_NOTIFY, default=NOTIFY): vol.In(["both", "logging", "nothing", "notification"]),
                 vol.Optional(CONF_SAFE_MODE, default="-"): cv.string,
+                # No default: when unset, the built-in updater is used only if Marketplace does not manage us
+                vol.Optional(CONF_SELF_UPDATE): cv.boolean,
             }
         )
     },

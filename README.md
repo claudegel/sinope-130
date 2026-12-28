@@ -270,6 +270,7 @@ custom_component which can run along with this custom_component in HA.
 | **stat_interval** | no       | 1800                                                                                                               | The number of seconds between each access to Neviweb for energy statistic update. Scan will start after 5 minutes from HA startup and will be updated at every 300 to 1800 seconds.                                          |
 | **notify**        | no       | both                                                                                                               | The method to send notification in case of device error. value option are `nothing`, `logging`, `notification`, `both`.   |                                                                        
 | **safe_mode**     | no       | -                                                                                                                  | Safe mode is used to run device update in a way that won't crash in case of bad or missing parameters. If a device receive DVCATTRNSPTD error, safe_mode will fire automatically for that device to detect faulty attribute and allow device update to complete. Default value is "-". If you want to test device attributes put your device ID in safe_mode value ex. "12345".                                             |
+| **self_update**   | no       | auto                                                                                                               | Built-in updater (`update.neviweb130_update`), which checks GitHub for new releases every 6 hours. By default it is turned off when neviweb130 was installed from Marketplace, which already handles updates, and on otherwise. Set `True` or `False` to force it. |
 
 If you have a GT125 also connected to Neviweb the network parameter is mandatory, or it is possible that during the 
 setup, the GT125 network will be picked up accidentally. If you have only two GT130/Wi-Fi network, you can omit there 
@@ -453,7 +454,10 @@ Neviweb130 now include a complete update system that include:
   - rollback_status: If an update fail, last active version will be rolled back.
   - update_percentage: Show a slider for update process followup.
 
-You will need to deactivate Marketplace update card or you will get two updates notifications with two updates cards. 
+When neviweb130 was installed from Marketplace, the built-in updater is not loaded and updates are left to
+Marketplace, so you get only one update notification. To use the built-in updater anyway, set `self_update: True` in
+your configuration.yaml, then deactivate Marketplace update card or you will get two updates notifications with two
+updates cards. 
 This can be done in Parameters → Devices and Services → Entities. Search for 'Neviweb130' entities and locate 
 **update.sinope_neviweb130_update**. Click on the entity → Configuration gear and deactivate `Visible` option.
 Don't deactivate this for **update.neviweb130_update** which is the updater of neviweb130.

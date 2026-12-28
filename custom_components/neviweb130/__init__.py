@@ -160,6 +160,7 @@ from .const import (
     CONF_NOTIFY,
     CONF_PREFIX,
     CONF_SAFE_MODE,
+    CONF_SELF_UPDATE,
     CONF_STAT_INTERVAL,
     DOMAIN,
     HAVE_BEDROOM_BACKLIGHT,
@@ -172,6 +173,7 @@ from .const import (
 from .helpers import (
     increment_request_counter,
     init_request_counter,
+    is_installed_by_marketplace,
     setup_logger,
     translated_or_default,
 )
@@ -228,6 +230,16 @@ def migrate_entity_unique_id(hass: HomeAssistant):
 
     # All platforms will wait for this asynchronously, before loading anything.
     hass.data[DOMAIN]["data"].migration_done.set()
+
+
+@callback
+def remove_update_entity(hass: HomeAssistant) -> None:
+    """Remove the built-in updater entity left over when the updater is off."""
+    registry = entity_registry.async_get(hass)
+    entity_id = registry.async_get_entity_id(Platform.UPDATE, DOMAIN, "neviweb130_update")
+    if entity_id:
+        registry.async_remove(entity_id)
+        _LOGGER.debug("Removed %s, updates are left to Marketplace", entity_id)
 
 
 def setup(hass: HomeAssistant, hass_config: dict[str, Any]) -> bool:
@@ -292,6 +304,15 @@ def setup(hass: HomeAssistant, hass_config: dict[str, Any]) -> bool:
 
     _LOGGER.debug("Setting safe mode to: %s", hass.data[DOMAIN]["safe_mode"])
 
+    # setup() runs in the executor, so reading Marketplace storage here does not block the event loop
+    self_update = hass_config[DOMAIN].get(CONF_SELF_UPDATE)
+    if self_update is None:
+        self_update = not is_installed_by_marketplace(hass)
+        _LOGGER.debug("Self update not configured, Marketplace install detected: %s", not self_update)
+    _LOGGER.debug("Setting self update to: %s", self_update)
+    if not self_update:
+        hass.add_job(remove_update_entity, hass)
+
     async def fetch_latest_release() -> tuple[str, str, str] | None:
         """Fetch the latest GitHub release."""
         url = "https://api.github.com/repos/claudegel/sinope-130/releases/latest"
@@ -336,14 +357,16 @@ def setup(hass: HomeAssistant, hass_config: dict[str, Any]) -> bool:
             entity._release_summary = entity.release_summary
             entity.async_write_ha_state()
 
-    hass.loop.call_soon_threadsafe(hass.async_create_task, async_init_update())
+    if self_update:
+        hass.loop.call_soon_threadsafe(hass.async_create_task, async_init_update())
 
     discovery.load_platform(hass, Platform.CLIMATE, DOMAIN, {}, hass_config)
     discovery.load_platform(hass, Platform.LIGHT, DOMAIN, {}, hass_config)
     discovery.load_platform(hass, Platform.SWITCH, DOMAIN, {}, hass_config)
     discovery.load_platform(hass, Platform.SENSOR, DOMAIN, {}, hass_config)
     discovery.load_platform(hass, Platform.VALVE, DOMAIN, {}, hass_config)
-    discovery.load_platform(hass, Platform.UPDATE, DOMAIN, {}, hass_config)
+    if self_update:
+        discovery.load_platform(hass, Platform.UPDATE, DOMAIN, {}, hass_config)
 
     return True
 
