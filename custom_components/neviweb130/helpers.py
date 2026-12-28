@@ -1546,6 +1546,9 @@ async def async_push_external_energy_stats(
     is_water: bool = False,
 ) -> None:
     """Push completed hourly energy (kWh) or water volume (m³) points into HA Recorder."""
+
+    unit_of_measurement: UnitOfVolume | UnitOfEnergy
+
     if is_water:
         statistic_id = f"{DOMAIN}:water_{device_id}"
         stat_name = f"{device_name} Water"
@@ -1659,7 +1662,11 @@ async def async_update_device_energy_stats(
     new_entries: list[tuple[datetime.datetime, str, float]] = []
     for entry in hourly_history:
         raw_date = entry.get("date")
-        dt_parsed = dt_util.parse_datetime(raw_date) if raw_date else None
+
+        if not isinstance(raw_date, str) or not raw_date:
+            continue
+
+        dt_parsed = dt_util.parse_datetime(raw_date)
         if dt_parsed is None:
             continue
         dt_utc = dt_util.as_utc(dt_parsed)
