@@ -555,7 +555,7 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         self._battery_status = None
         self._battery_voltage = 0
         initial_stats = self._stats_store.get_device(self._id)
-        self._flow_unit: str = initial_stats.get("flow_unit", "L")
+        self._flow_unit: str = initial_stats.get("flow_unit", "liter")
         self._daily_kwh_count: float = initial_stats["daily_kwh_count"]
         self._flowmeter_alarm_length = None
         self._flowmeter_alert_delay: str | None = None
@@ -735,13 +735,13 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
 
     @property
     def flow_unit(self) -> str:
-        """Return selected flow unit ('L' or 'm³')."""
+        """Return selected flow unit ('liter' or 'cubic_meter')."""
         return self._flow_unit
 
     @property
     def _flow_factor(self) -> float:
         """Neviweb return data in mililiters and we already divide by 1000 to get it in L."""
-        return 1.0 if self._flow_unit == "L" else 0.001
+        return 1.0 if self._flow_unit == "liter" else 0.001
 
     @property
     def is_open(self):

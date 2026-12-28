@@ -2476,7 +2476,7 @@ class Neviweb130DeviceAttributeSensor(CoordinatorEntity[Neviweb130Coordinator], 
                 (d for d in self.coordinator._devices if str(getattr(d, "id", "")) == self._device_id),
                 None,
             )
-            if dev_obj and getattr(dev_obj, "_flow_unit", "m³") == "L":
+            if dev_obj and getattr(dev_obj, "_flow_unit", "cubic_meter") == "liter":
                 return UnitOfVolume.LITERS
             return UnitOfVolume.CUBIC_METERS
         return super().native_unit_of_measurement

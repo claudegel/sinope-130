@@ -1768,7 +1768,7 @@ class Neviweb130Client:
         return await self.async_set_device_attributes(device_id, data)
 
     async def async_set_flow_unit(self, device_id: str | int, unit: str) -> bool:
-        """Set local flow unit ('L' or 'm³') for a valve without calling Neviweb API."""
+        """Set local flow unit ('liter' or 'cubic_meter') for a valve without calling Neviweb API."""
         dev_key = str(device_id)
         stats_store = self.hass.data.get(DOMAIN, {}).get("stats_store")
         if stats_store:

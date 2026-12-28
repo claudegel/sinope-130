@@ -317,6 +317,7 @@ async def test_contradiction_is_reported_then_cleared(hass, records):
     await run(records, neviweb, utc(2026, 12, 17, 2))
     issue = ir.async_get(hass).async_get_issue(DOMAIN, "records_mismatch_1")
     assert "day 2026-12-16" in issue.translation_placeholders["details"]
+    assert set(issue.translation_placeholders) == {"device", "details", "url"}
     neviweb.zeroed = set()
     await run(records, neviweb, utc(2026, 12, 17, 3))
     assert ir.async_get(hass).async_get_issue(DOMAIN, "records_mismatch_1") is None
@@ -404,7 +405,7 @@ async def test_entry_point_used_by_the_devices(hass, records):
     neviweb.now = utc(2026, 12, 16, 20)
     stats = await async_update_device_energy_stats(hass, store, neviweb, 7, "Kitchen", "TH1123ZB")
     assert default_device_stats().keys() <= stats.keys()
-    assert stats["flow_unit"] == "L"
+    assert stats["flow_unit"] == "liter"
     assert stats["total_usage"] == neviweb.true(utc(2026, 1, 1))
     assert stats["total_kwh_count"] == stats["total_usage"] / 1000
     assert store.get_device(7) is stats
@@ -454,11 +455,12 @@ async def test_values_are_unknown_until_the_first_update(hass, records):
     assert len(names) == 7 and all(stats[name] is None for name in names)
 
     # Zeros saved by a former version, for a device never updated
-    stats.update(dict.fromkeys(names, 0.0))
+    stats.update(dict.fromkeys(names, 0.0), flow_unit="m³")
     await store.async_save_now()
     reloaded = NeviwebDeviceStatsStore(hass)
     await reloaded.async_load()
     assert all(reloaded.get_device(7)[name] is None for name in names)
+    assert reloaded.get_device(7)["flow_unit"] == "cubic_meter"  # an option of the select
 
 
 @pytest.mark.parametrize(

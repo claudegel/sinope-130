@@ -18,6 +18,9 @@ _LOGGER = logging.getLogger(__name__)
 DEVICE_STATS_STORE_VERSION = 2
 DEVICE_STATS_STORE_KEY = f"{DOMAIN}_device_stats"
 
+# Units saved by the former versions, and the options of the select today
+FORMER_FLOW_UNITS = {"L": "liter", "m³": "cubic_meter"}
+
 
 def default_device_stats(
     total_kwh_count: float | None = None,
@@ -36,7 +39,7 @@ def default_device_stats(
         "month_kwh": None,
         "today_kwh": None,
         "hour_kwh": None,
-        "flow_unit": "L",
+        "flow_unit": "liter",
     }
 
 
@@ -55,7 +58,7 @@ class NeviwebDeviceStatsStore:
         return self._data
 
     def set_device_flow_unit(self, device_id: str | int, unit: str) -> None:
-        """Persist the user's preferred flow unit ('L' or 'm³') for a valve."""
+        """Persist the user's preferred flow unit ('liter' or 'cubic_meter') for a valve."""
         stats = self.get_device(device_id, create=True)
         stats["flow_unit"] = unit
         self.schedule_save()
@@ -66,6 +69,8 @@ class NeviwebDeviceStatsStore:
         if stored and isinstance(stored, dict):
             self._data = stored
             for stats in stored.values():
+                unit = stats.get("flow_unit") or "liter"
+                stats["flow_unit"] = FORMER_FLOW_UNITS.get(unit, unit)
                 if stats.get("marker") is None:  # never updated: its zeros are former default values
                     stats.update({k: None for k, v in stats.items() if k.endswith(("_kwh", "_kwh_count")) and v == 0})
             _LOGGER.debug("Loaded %d devices energy stats from HA Store", len(self._data))
