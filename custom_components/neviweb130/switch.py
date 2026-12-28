@@ -2671,6 +2671,9 @@ class Neviweb130DeviceAttributeSwitch(CoordinatorEntity[Neviweb130Coordinator], 
     _attr_has_entity_name = True
     _attr_should_poll = True
 
+    _client: Any
+    _id: str
+
     _ATTRIBUTE_METHODS: ClassVar[
         dict[
             str,
