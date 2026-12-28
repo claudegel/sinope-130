@@ -443,16 +443,19 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
     _attr_should_poll = True
     _attr_entity_category = EntityCategory.CONFIG
 
+    _client: Any
+    _id: str
+
     _ATTRIBUTE_METHODS: ClassVar[
         dict[
             str,
-            Callable[[Neviweb130DeviceAttributeSelect, bool], Awaitable[bool]],
+            Callable[[Neviweb130DeviceAttributeSelect, str], Awaitable[bool]],
         ]
     ] = {
         "aux_cycle_length": lambda self, option: self._client.async_set_aux_cycle_output(self._id, option),
         "backlight": lambda self, option: self._client.async_set_backlight(self._id, option, self.is_wifi, self.model),
         "batt_type": lambda self, option: self._client.async_set_battery_type(self._id, option),
-        "controlled_device": lambda self, option: self._clientasync_set_controlled_device(self._id, option),
+        "controlled_device": lambda self, option: self._client.async_set_controlled_device(self._id, option),
         "cycle_length": lambda self, option: self._client.async_set_cycle_output(self._id, option, self.is_HC),
         "early_start": lambda self, option: self._client.async_set_early_start(self._id, option),
         "flowmeter_timer": lambda self, option: self._client.async_set_flow_alarm_timer(self._id, option),
