@@ -57,9 +57,12 @@ repos:
         always_run: true
         language: python
         entry: scripts/update-version.sh
+      # The Validate with hassfest workflow runs it on every pull request.
+      # Locally: pre-commit run hassfest --hook-stage manual
       - id: hassfest
         name: hassfest (docker_image)
         exclude: .*
         always_run: true
+        stages: [manual]
         language: docker_image
         entry: --entrypoint "" --workdir /usr/src/homeassistant ghcr.io/home-assistant/hassfest:latest python -m script.hassfest --action validate --integration-path /src/custom_components/neviweb130/
