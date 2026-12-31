@@ -415,12 +415,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             hass.config_entries.async_update_entry(entry, unique_id=new_unique_id)
             _LOGGER.info("Migrated config entry to unique_id: %s", new_unique_id)
 
-    # Detect .storage path and load HA Store (migre automatiquement l'ancien neviweb130.json)
-    conf_dir = hass.config.path(".storage")
-    hass.data[DOMAIN]["conf_dir"] = conf_dir
-
     if "stats_store" not in hass.data[DOMAIN]:
-        stats_store = NeviwebDeviceStatsStore(hass, conf_dir)
+        stats_store = NeviwebDeviceStatsStore(hass)
         await stats_store.async_load()
         hass.data[DOMAIN]["stats_store"] = stats_store
         _LOGGER.debug("stats_store loaded = %s", stats_store.devices)

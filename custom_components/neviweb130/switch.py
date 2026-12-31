@@ -990,15 +990,12 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         self._cur_temp = None
         self._current_power_w = 0
         initial_stats = self._stats_store.get_device(self._id)
-        self._daily_kwh_count: float = initial_stats["daily_kwh_count"]
         self._drstatus_active = "off"
         self._drstatus_onoff = "off"
         self._drstatus_optout = "off"
         self._have_stat: bool = (
             self._is_wall or self._is_load or self._is_wifi_load or self._is_tank_load or self._is_wifi_tank_load
         )
-        self._hour_kwh: float = initial_stats["hour_kwh"]
-        self._hourly_kwh_count: float = initial_stats["hourly_kwh_count"]
         self._input_1_off_delay: str | None = None
         self._input_1_on_delay: str | None = None
         self._input_2_off_delay: str | None = None
@@ -1009,8 +1006,6 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         self._last_change: float | None = None
         self._mark: str | None = initial_stats["marker"]
         self._mode: str | None = None
-        self._month_kwh: float = initial_stats["month_kwh"]
-        self._monthly_kwh_count: float = initial_stats["monthly_kwh_count"]
         self._onoff = None
         self._onoff2 = None
         self._output_name_1 = "Not set"
@@ -1023,8 +1018,6 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         self._temp_alert: int | None = None
         self._timer: str | None = None
         self._timer2: str | None = None
-        self._today_kwh: float = initial_stats["today_kwh"]
-        self._total_kwh_count: float = initial_stats["total_kwh_count"]
         self._wattage = 0
         self._water_leak_status = None
         self._water_temp = None
@@ -1186,49 +1179,6 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         return self._have_stat
 
     @property
-    def total_kwh_count(self):
-        """Return total energy consumed."""
-        if self._total_kwh_count is not None:
-            return self._total_kwh_count
-        return None
-
-    @property
-    def monthly_kwh_count(self):
-        """Return monthly energy consumed."""
-        if self._monthly_kwh_count is not None:
-            return self._monthly_kwh_count
-        return None
-
-    @property
-    def daily_kwh_count(self):
-        """Return daily energy consumed."""
-        if self._daily_kwh_count is not None:
-            return self._daily_kwh_count
-        return None
-
-    @property
-    def hourly_kwh_count(self):
-        """Return hourly energy consumed."""
-        if self._hourly_kwh_count is not None:
-            return self._hourly_kwh_count
-        return None
-
-    @property
-    def hourly_kwh(self) -> float | None:
-        """Return energy consumed during the last completed hour."""
-        return self._hour_kwh
-
-    @property
-    def daily_kwh(self) -> float | None:
-        """Return energy consumed during the current day."""
-        return self._today_kwh
-
-    @property
-    def monthly_kwh(self) -> float | None:
-        """Return energy consumed during the current month."""
-        return self._month_kwh
-
-    @property
     def system_mode(self):
         if self._mode is not None:
             return self._mode
@@ -1331,13 +1281,6 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
             data.update(
                 {
                     "wattage_instant": self._current_power_w,
-                    "total_kwh_count": self._total_kwh_count,
-                    "monthly_kwh_count": self._monthly_kwh_count,
-                    "daily_kwh_count": self._daily_kwh_count,
-                    "hourly_kwh_count": self._hourly_kwh_count,
-                    "hourly_kwh": self._hour_kwh,
-                    "daily_kwh": self._today_kwh,
-                    "monthly_kwh": self._month_kwh,
                     "last_energy_stat_update": self._mark,
                 }
             )
@@ -1518,13 +1461,6 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
             is_hc=False,
         )
 
-        self._total_kwh_count = stats["total_kwh_count"]
-        self._monthly_kwh_count = stats["monthly_kwh_count"]
-        self._daily_kwh_count = stats["daily_kwh_count"]
-        self._hourly_kwh_count = stats["hourly_kwh_count"]
-        self._month_kwh = stats["month_kwh"]
-        self._today_kwh = stats["today_kwh"]
-        self._hour_kwh = stats["hour_kwh"]
         self._mark = stats["marker"]
 
         self.async_write_ha_state()
@@ -1793,13 +1729,6 @@ class Neviweb130PowerSwitch(Neviweb130Switch):
                     "controlled_device": self._controlled_device,
                     "wattage": self._wattage,
                     "wattage_instant": self._current_power_w,
-                    "total_kwh_count": self._total_kwh_count,
-                    "monthly_kwh_count": self._monthly_kwh_count,
-                    "daily_kwh_count": self._daily_kwh_count,
-                    "hourly_kwh_count": self._hourly_kwh_count,
-                    "hourly_kwh": self._hour_kwh,
-                    "daily_kwh": self._today_kwh,
-                    "monthly_kwh": self._month_kwh,
                     "last_energy_stat_update": self._mark,
                     "keypad": self._keypad,
                     "power_timer": self._power_timer,
@@ -1952,13 +1881,6 @@ class Neviweb130WifiPowerSwitch(Neviweb130Switch):
                 "controlled_device": self._controlled_device,
                 "wattage": self._wattage,
                 "wattage_instant": self._current_power_w,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "keypad": self._keypad,
                 "power_timer": self._power_timer,
@@ -2143,13 +2065,6 @@ class Neviweb130TankPowerSwitch(Neviweb130Switch):
                 "onOff": self._onoff,
                 "wattage": self._wattage,
                 "wattage_instant": self._current_power_w,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "water_leak_status": self._water_leak_status,
                 "water_temperature": self._water_temp,
@@ -2368,13 +2283,6 @@ class Neviweb130WifiTankPowerSwitch(Neviweb130Switch):
                 "onOff": self._onoff,
                 "wattage": self._wattage,
                 "wattage_instant": self._current_power_w,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "water_leak_status": self._water_leak_status,
                 "water_leak_disconect_status": self._water_leak_disconnected_status,

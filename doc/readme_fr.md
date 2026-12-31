@@ -914,11 +914,11 @@ qui compte aussi la période précédant l'installation. Les capteurs de consomm
 tableau de bord Énergie et n'y sont pas proposés.
 
 ### Anciens noms
-Les anciens noms fonctionnent toujours et ont les mêmes valeurs que les nouveaux capteurs. Ils seront supprimés dans une
-version future ; utilisez de préférence les nouveaux. Sur les nouvelles installations, les anciens capteurs sont
-désactivés par défaut.
+Les cinq capteurs de consommation remplacent tous les anciens capteurs et attributs de statistiques, qui sont supprimés :
+utilisez les nouveaux capteurs dans vos tableaux de bord, templates et automatisations. Certains anciens noms portaient à
+confusion : par exemple, `monthly_kwh_count` était le total de l'année.
 
-| Ancien nom | Nouveau capteur |
+| Supprimé | Nouveau capteur |
 |---|---|
 | `hourly_kwh` | `hourly_usage` |
 | `daily_kwh`, `hourly_kwh_count` | `daily_usage` |
@@ -926,7 +926,7 @@ désactivés par défaut.
 | `monthly_kwh_count` | `yearly_usage` |
 | `total_kwh_count` | `total_usage` |
 
-Dans la V1, leurs périodes étaient en UTC et `total_kwh_count` était limité aux 24 derniers mois.
+Dans la V1, les périodes étaient en UTC et `total_kwh_count` était limité aux 24 derniers mois.
 
 ## Localisation
 Neviweb130 est désormais traduit en français pour les messages d'erreurs et de notifications. La traduction se fait
@@ -951,8 +951,9 @@ Dans Paramètres → Tableaux de bord → Énergie, ajoutez une source d'eau et 
 votre valve, suivi de `Water` (son identifiant est `neviweb130:water_<id de l'appareil>`).
 
 ### Anciens noms des capteurs de débit
+Ces capteurs et attributs, ainsi que le choix L/m³, sont supprimés. HA convertit l'unité des nouveaux capteurs.
 
-| Ancien nom | Nouveau capteur |
+| Supprimé | Nouveau capteur |
 |---|---|
 | `hourly_flow` | `hourly_usage` |
 | `daily_flow`, `hourly_flow_count` | `daily_usage` |

@@ -513,12 +513,9 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
         self._active: bool = True
         self._brightness_pct = 0
         initial_stats = self._stats_store.get_device(self._id)
-        self._daily_kwh_count: float = initial_stats["daily_kwh_count"]
         self._double_up = None
         self._error_code = None
         self._have_stat: bool = self._is_light or self._is_dimmer or self._is_new_dimmer
-        self._hour_kwh: float = initial_stats["hour_kwh"]
-        self._hourly_kwh_count: float = initial_stats["hourly_kwh_count"]
         self._intensity_min = None
         self._keypad = None
         self._led_off_color = "0,0,0"
@@ -526,15 +523,11 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
         self._led_on_color = "0,0,0"
         self._led_on_intensity = 50
         self._mark: str | None = initial_stats["marker"]
-        self._month_kwh: float = initial_stats["month_kwh"]
-        self._monthly_kwh_count: float = initial_stats["monthly_kwh_count"]
         self._onoff = None
         self._phase_control = None
         self._rssi = None
         self._snooze: float = 0.0
         self._timer: str | None = "off"
-        self._today_kwh: float = initial_stats["today_kwh"]
-        self._total_kwh_count: float = initial_stats["total_kwh_count"]
         self._wattage = 0
         self._wattage_status = None
 
@@ -712,49 +705,6 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
         return self._have_stat
 
     @property
-    def total_kwh_count(self):
-        """Return total energy consumed."""
-        if self._total_kwh_count is not None:
-            return self._total_kwh_count
-        return None
-
-    @property
-    def monthly_kwh_count(self):
-        """Return monthly energy consumed."""
-        if self._monthly_kwh_count is not None:
-            return self._monthly_kwh_count
-        return None
-
-    @property
-    def daily_kwh_count(self):
-        """Return daily energy consumed."""
-        if self._daily_kwh_count is not None:
-            return self._daily_kwh_count
-        return None
-
-    @property
-    def hourly_kwh_count(self):
-        """Return hourly energy consumed."""
-        if self._hourly_kwh_count is not None:
-            return self._hourly_kwh_count
-        return None
-
-    @property
-    def hourly_kwh(self) -> float | None:
-        """Return energy consumed during the last completed hour."""
-        return self._hour_kwh
-
-    @property
-    def daily_kwh(self) -> float | None:
-        """Return energy consumed during the current day."""
-        return self._today_kwh
-
-    @property
-    def monthly_kwh(self) -> float | None:
-        """Return energy consumed during the current month."""
-        return self._month_kwh
-
-    @property
     def led_on_intensity(self):
         if self._led_on_intensity is not None:
             return self._led_on_intensity
@@ -834,13 +784,6 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
                     "led_off_color": rgb_to_color(self._led_off_color),
                     "led_on_intensity": self._led_on_intensity,
                     "led_off_intensity": self._led_off_intensity,
-                    "total_kwh_count": self._total_kwh_count,
-                    "monthly_kwh_count": self._monthly_kwh_count,
-                    "daily_kwh_count": self._daily_kwh_count,
-                    "hourly_kwh_count": self._hourly_kwh_count,
-                    "hourly_kwh": self._hour_kwh,
-                    "daily_kwh": self._today_kwh,
-                    "monthly_kwh": self._month_kwh,
                     "last_energy_stat_update": self._mark,
                 }
             )
@@ -971,13 +914,6 @@ class Neviweb130Light(CoordinatorEntity, LightEntity):
             is_hc=False,
         )
 
-        self._total_kwh_count = stats["total_kwh_count"]
-        self._monthly_kwh_count = stats["monthly_kwh_count"]
-        self._daily_kwh_count = stats["daily_kwh_count"]
-        self._hourly_kwh_count = stats["hourly_kwh_count"]
-        self._month_kwh = stats["month_kwh"]
-        self._today_kwh = stats["today_kwh"]
-        self._hour_kwh = stats["hour_kwh"]
         self._mark = stats["marker"]
 
         self.async_write_ha_state()
@@ -1272,13 +1208,6 @@ class Neviweb130Dimmer(Neviweb130Light):
                     "led_off_color": self._led_off_color,
                     "led_on_intensity": self._led_on_intensity,
                     "led_off_intensity": self._led_off_intensity,
-                    "total_kwh_count": self._total_kwh_count,
-                    "monthly_kwh_count": self._monthly_kwh_count,
-                    "daily_kwh_count": self._daily_kwh_count,
-                    "hourly_kwh_count": self._hourly_kwh_count,
-                    "hourly_kwh": self._hour_kwh,
-                    "daily_kwh": self._today_kwh,
-                    "monthly_kwh": self._month_kwh,
                     "last_energy_stat_update": self._mark,
                 }
             )
@@ -1450,13 +1379,6 @@ class Neviweb130NewDimmer(Neviweb130Light):
                     "led_off_color": self._led_off_color,
                     "led_on_intensity": self._led_on_intensity,
                     "led_off_intensity": self._led_off_intensity,
-                    "total_kwh_count": self._total_kwh_count,
-                    "monthly_kwh_count": self._monthly_kwh_count,
-                    "daily_kwh_count": self._daily_kwh_count,
-                    "hourly_kwh_count": self._hourly_kwh_count,
-                    "hourly_kwh": self._hour_kwh,
-                    "daily_kwh": self._today_kwh,
-                    "monthly_kwh": self._month_kwh,
                     "last_energy_stat_update": self._mark,
                 }
             )

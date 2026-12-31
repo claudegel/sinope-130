@@ -1493,31 +1493,8 @@ class NeviwebStatsScheduler:
                 if coord is not None:
                     coordinators.add(coord)
 
-            STAT_SYNC_ATTRS = (
-                "total_kwh_count",
-                "monthly_kwh_count",
-                "daily_kwh_count",
-                "hourly_kwh_count",
-                "hourly_kwh",
-                "daily_kwh",
-                "monthly_kwh",
-                "total_flow_count",
-                "monthly_flow_count",
-                "daily_flow_count",
-                "hourly_flow_count",
-                "hourly_flow",
-                "daily_flow",
-                "monthly_flow",
-            )
             for coord in coordinators:
                 if coord.data is not None:
-                    for dev in coord._devices:
-                        dev_id = str(getattr(dev, "id", None) or getattr(dev, "unique_id", None))
-                        if dev_id in coord.data:
-                            for attr in STAT_SYNC_ATTRS:
-                                val = getattr(dev, attr, None)
-                                if val is not None or attr in coord.data[dev_id]:
-                                    coord.data[dev_id][attr] = val
                     coord.async_set_updated_data(coord.data)
 
 

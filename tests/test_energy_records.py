@@ -267,7 +267,7 @@ async def test_today_unknown_without_cut_at_midnight(records):
     midnight = local(2026, 12, 17)
     neviweb.missing = {midnight - HOUR, midnight}
     values = await run(records, neviweb, local(2026, 12, 17, 12))
-    assert values["daily_usage"] is None and values["hourly_kwh_count"] is None
+    assert values["daily_usage"] is None
     assert values["monthly_usage"] is not None
     assert await records.async_usage(utc(2026, 12, 16), utc(2026, 12, 17)) == sum(
         v for t, v in neviweb.used() if day_of(t) == utc(2026, 12, 16)
@@ -395,7 +395,7 @@ async def test_real_data(hass, records):
 
 
 async def test_entry_point_used_by_the_devices(hass, records):
-    """async_update_device_energy_stats keeps its signature and the names it returned before."""
+    """The devices call async_update_device_energy_stats, and the sensors read the store."""
     from custom_components.neviweb130.devices import NeviwebDeviceStatsStore, default_device_stats
     from custom_components.neviweb130.helpers import async_update_device_energy_stats
 
@@ -404,17 +404,15 @@ async def test_entry_point_used_by_the_devices(hass, records):
     neviweb = FakeNeviweb(utc(2026, 1, 1))
     neviweb.now = utc(2026, 12, 16, 20)
     stats = await async_update_device_energy_stats(hass, store, neviweb, 7, "Kitchen", "TH1123ZB")
-    assert default_device_stats().keys() <= stats.keys()
-    assert stats["flow_unit"] == "liter"
+    assert default_device_stats().keys() == stats.keys()
     assert stats["total_usage"] == neviweb.true(utc(2026, 1, 1))
-    assert stats["total_kwh_count"] == stats["total_usage"] / 1000
     assert store.get_device(7) is stats
     await written(hass)
     await store.async_save_now()
 
 
 async def test_water(hass, records):
-    """Valves report mL. The devices read litres, and the line is in m³."""
+    """Valves report mL, and the line is in m³."""
     water = EnergyRecords(hass, "9", "Valve", is_water=True)
     neviweb = FakeNeviweb(utc(2026, 1, 1), usage=lambda t: 21289 * (t.hour % 7))
     values = await update(water, neviweb, utc(2026, 12, 16, 20))
@@ -422,7 +420,6 @@ async def test_water(hass, records):
     assert await update(water, neviweb, neviweb.now) == values
     values = await run(water, neviweb, utc(2026, 12, 18, 3))
     assert values["total_usage"] == neviweb.true(utc(2026, 1, 1))
-    assert values["total_kwh_count"] == values["total_usage"] / 1000
     await check_line(water)
     assert not water._problems
 
@@ -450,17 +447,8 @@ async def test_values_are_unknown_until_the_first_update(hass, records):
     store = NeviwebDeviceStatsStore(hass)
     neviweb = FakeNeviweb(utc(2026, 12, 1))
     neviweb.now = utc(2026, 11, 1)  # no records yet
-    names = [key for key in store.get_device(7) if "kwh" in key]
     stats = await async_update_device_energy_stats(hass, store, neviweb, 7, "Valve", "VA4220WF", is_water=True)
-    assert len(names) == 7 and all(stats[name] is None for name in names)
-
-    # Zeros saved by a former version, for a device never updated
-    stats.update(dict.fromkeys(names, 0.0), flow_unit="m³")
-    await store.async_save_now()
-    reloaded = NeviwebDeviceStatsStore(hass)
-    await reloaded.async_load()
-    assert all(reloaded.get_device(7)[name] is None for name in names)
-    assert reloaded.get_device(7)["flow_unit"] == "cubic_meter"  # an option of the select
+    assert len(stats) == 6 and set(stats.values()) == {None}
 
 
 @pytest.mark.parametrize(

@@ -441,13 +441,6 @@
           "fs4222": "FS4222"
         }
       },
-      "flow_unit": {
-        "name": "Flow Unit",
-        "state": {
-          "liter": "Liter",
-          "cubic_meter": "Cubic Meter"
-        }
-      },
       "fuel_alert": {
         "name": "Fuel Alert"
       },
@@ -698,30 +691,6 @@
       "cool_stage2_hourly_total_count": {
         "name": "CoolStage2 hourly total count"
       },
-      "daily_flow": {
-        "name": "Current day water consumption",
-        "state": {
-          "total_increasing": "Total Increasing"
-        }
-      },
-      "daily_flow_count": {
-        "name": "Daily Flow",
-        "state": {
-          "total_increasing": "Total Increasing"
-        }
-      },
-      "daily_kwh": {
-        "name": "Current day energy",
-        "state": {
-          "total_increasing": "Total Increasing"
-        }
-      },
-      "daily_kwh_count": {
-        "name": "Daily Energy",
-        "state": {
-          "total_increasing": "Total Increasing"
-        }
-      },
       "daily_usage": {
         "name": "Daily usage"
       },
@@ -761,59 +730,11 @@
       "heat_stage2_hourly_total_count": {
         "name": "HeatStage2 hourly total count"
       },
-      "hourly_flow": {
-        "name": "Last hour water consumption",
-        "state": {
-          "total": "Total"
-        }
-      },
-      "hourly_flow_count": {
-        "name": "Hourly Flow",
-        "state": {
-          "total_increasing": "Total Increasing"
-        }
-      },
-      "hourly_kwh": {
-        "name": "Last hour energy",
-        "state": {
-          "total": "Total"
-        }
-      },
-      "hourly_kwh_count": {
-        "name": "Hourly Energy",
-        "state": {
-          "total_increasing": "Total Increasing"
-        }
-      },
       "hourly_usage": {
         "name": "Hourly usage"
       },
       "humidity": {
         "name": "Humidity"
-      },
-      "monthly_flow": {
-        "name": "Current month water consumption",
-        "state": {
-          "total_increasing": "Total Increasing"
-        }
-      },
-      "monthly_flow_count": {
-        "name": "Monthly Flow",
-        "state": {
-          "total_increasing": "Total Increasing"
-        }
-      },
-      "monthly_kwh": {
-        "name": "Current month energy",
-        "state": {
-          "total_increasing": "Total Increasing"
-        }
-      },
-      "monthly_kwh_count": {
-        "name": "Monthly Energy",
-        "state": {
-          "total_increasing": "Total Increasing"
-        }
       },
       "monthly_usage": {
         "name": "Monthly usage"
@@ -860,18 +781,6 @@
           "measurement": "measurement"
         }
       },
-      "total_flow_count": {
-        "name": "Total Flow",
-        "state": {
-          "total_increasing": "Total Increasing"
-        }
-      },
-      "total_kwh_count": {
-        "name": "Total Energy",
-        "state": {
-          "total_increasing": "Total Increasing"
-        }
-      },
       "total_usage": {
         "name": "Total usage"
       },
@@ -883,7 +792,7 @@
           "water": "Water leak"
         }
       },
-      "water_temperature":{
+      "water_temperature": {
         "name": "water temperature",
         "state": {
           "measurement": "measurement"

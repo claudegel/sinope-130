@@ -887,10 +887,11 @@ which also counts the time before the installation. The usage sensors themselves
 and are not offered there.
 
 ### Former names
-The former names still work and have the same values as the new sensors. They will be removed in a future version, please
-use the new ones. On new installations, the former sensors are disabled by default.
+The five usage sensors replace all the former statistic sensors and attributes, which are removed: use the new sensors in
+your dashboards, templates and automations. Some former names were confusing: for example, `monthly_kwh_count` was the
+total of the year.
 
-| Former name | New sensor |
+| Removed | New sensor |
 |---|---|
 | `hourly_kwh` | `hourly_usage` |
 | `daily_kwh`, `hourly_kwh_count` | `daily_usage` |
@@ -898,7 +899,7 @@ use the new ones. On new installations, the former sensors are disabled by defau
 | `monthly_kwh_count` | `yearly_usage` |
 | `total_kwh_count` | `total_usage` |
 
-In V1, their periods were in UTC and `total_kwh_count` was limited to the last 24 months.
+In V1, the periods were in UTC and `total_kwh_count` was limited to the last 24 months.
 
 ## Localisation
 Neviweb130 is now translated in French for the errors and notifications messages. The translation is done automatically based
@@ -922,8 +923,9 @@ In Settings → Dashboards → Energy, add a water source and choose the statist
 `Water` (its id is `neviweb130:water_<device id>`).
 
 ### Former names of the flow sensors
+These sensors and attributes, and the L/m³ select, are removed. HA converts the unit of the new sensors.
 
-| Former name | New sensor |
+| Removed | New sensor |
 |---|---|
 | `hourly_flow` | `hourly_usage` |
 | `daily_flow`, `hourly_flow_count` | `daily_usage` |

@@ -45,8 +45,8 @@ _EPOCH = datetime(2000, 1, 1, tzinfo=UTC)
 ISSUES_URL = "https://github.com/claudegel/sinope-130/issues"
 
 # Convention: a "usage" is always an integer, in Wh for electricity and in mL for water: the finest
-# units Neviweb reports. Only what leaves this module is converted: the line to kWh or m³, and the
-# values of the devices to kWh or L.
+# units Neviweb reports. Only the line is converted here, to kWh or m³. The usage sensors
+# (sensor.py) declare their unit, so HA converts them.
 WH_PER_KWH = 1000
 ML_PER_M3 = 1_000_000
 
@@ -331,19 +331,7 @@ class EnergyRecords:
             "yearly_usage": this_year,
             "total_usage": await self.async_usage(_EPOCH),
         }
-        # The names the devices read today, in kWh or L
-        kilo = {name: None if value is None else value / 1000 for name, value in usages.items()}
-        return {
-            "marker": latest.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
-            **usages,
-            "hour_kwh": kilo["hourly_usage"],
-            "today_kwh": kilo["daily_usage"],
-            "month_kwh": kilo["monthly_usage"],
-            "hourly_kwh_count": kilo["daily_usage"],
-            "daily_kwh_count": kilo["monthly_usage"],
-            "monthly_kwh_count": kilo["yearly_usage"],
-            "total_kwh_count": kilo["total_usage"],
-        }
+        return {"marker": latest.strftime("%Y-%m-%dT%H:%M:%S.000Z"), **usages}
 
     # -- checks --------------------------------------------------------------
 

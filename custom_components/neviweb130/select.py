@@ -24,7 +24,6 @@ from .const import (
     MANUFACTURER,
     MODEL_ATTRIBUTES,
     RISKY_ATTRIBUTES,
-    SKU_WITHOUT_FLOW_STATS,
 )
 from .coordinator import Neviweb130Client, Neviweb130Coordinator
 from .helpers import NamingHelper, create_risky_issue
@@ -38,7 +37,6 @@ from .schema import (
     FLOW_DURATION,
     FLOW_MODEL,
     FLOW_OPTION,
-    FLOW_UNIT,
     GAUGE_LIST,
     HA_TO_NEVIWEB_OPTION,
     HC_DISPLAY_LIST,
@@ -328,22 +326,12 @@ SELECT_TYPES: Final[tuple[Neviweb130SelectEntityDescription, ...]] = (
         translation_key="flowmeter_option",
         options=FLOW_OPTION,
     ),
-    Neviweb130SelectEntityDescription(
-        key="flow_unit",
-        icon="mdi:cup-water",
-        translation_key="flow_unit",
-        options=FLOW_UNIT,
-    ),
 )
 
 
 def get_attributes_for_model(model: int, sku: str | None = None) -> list[str]:
     """Select entity attributes specific for this model."""
     result = list(MODEL_ATTRIBUTES.get(int(model), {}).get("select", []))
-    if sku:
-        sku_upper = sku.strip().upper()
-        if sku_upper in SKU_WITHOUT_FLOW_STATS:
-            result = [a for a in result if a != "flow_unit"]
     _LOGGER.debug("Select entities found for model %s = %s", model, result)
     return result
 
@@ -466,7 +454,6 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
             self._id, *HA_TO_NEVIWEB_OPTION[option]
         ),
         "flow_meter": lambda self, option: self._client.async_set_flow_meter_model(self._id, option),
-        "flow_unit": lambda self, option: self._client.async_set_flow_unit(self._id, option),
         "gauge_type": lambda self, option: self._client.async_set_gauge_type(self._id, option),
         "hc_fan_speed": lambda self, option: self._client.async_set_fan_mode(self._id, option, self.model),
         "hc_second_display": lambda self, option: self._client.async_set_hc_display(self._id, option),

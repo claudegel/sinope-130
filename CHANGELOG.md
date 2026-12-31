@@ -18,8 +18,8 @@ All modification for this custom_component will be added in this file.
 - Add neviweb130 reload without HA restart.
 - Add log file download.
 - Add energy_records.py: keep the hourly, daily and monthly records of Neviweb in HA long-term statistics.
-- Add hourly, daily, monthly, yearly and total usage sensors for energy and water. The former *_kwh, *_kwh_count, *_flow
-  and *_flow_count sensors have the same values and are now legacy.
+- Add hourly, daily, monthly, yearly and total usage sensors for energy and water. They replace the former *_kwh,
+  *_kwh_count, *_flow and *_flow_count sensors and attributes, and the flow_unit select, which are removed.
 - Add energy statistic for TH1133CR, TH1134CR, TH1133WF, TH1134WF, TH1143WF, TH1144WF and TH1145WF.
 
 ### Fix

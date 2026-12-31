@@ -555,8 +555,6 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         self._battery_status = None
         self._battery_voltage = 0
         initial_stats = self._stats_store.get_device(self._id)
-        self._flow_unit: str = initial_stats.get("flow_unit", "liter")
-        self._daily_kwh_count: float = initial_stats["daily_kwh_count"]
         self._flowmeter_alarm_length = None
         self._flowmeter_alert_delay: str | None = None
         self._flowmeter_model: str | None = None
@@ -566,12 +564,8 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         self._flowmeter_threshold = None
         self._flowmeter_timer = None
         self._have_stat: bool = False
-        self._hour_kwh: float = initial_stats["hour_kwh"]
-        self._hourly_kwh_count: float = initial_stats["hourly_kwh_count"]
         self._last_valve_change: float | None = None
         self._mark: str | None = initial_stats["marker"]
-        self._month_kwh: float = initial_stats["month_kwh"]
-        self._monthly_kwh_count: float = initial_stats["monthly_kwh_count"]
         self._motor_position = None
         self._motor_target = None
         self._onoff = None
@@ -583,8 +577,6 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         self._stm8Error_motorLimit = False
         self._stm8Error_motorPosition = False
         self._temp_alert: bool = False
-        self._today_kwh: float = initial_stats["today_kwh"]
-        self._total_kwh_count: float = initial_stats["total_kwh_count"]
         self._valve_status: str | None = None
         self._water_leak_status: str | None = None
 
@@ -734,16 +726,6 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         return VALVE_TYPES.get(self._device_type, (None, None, None, None, None))[4]
 
     @property
-    def flow_unit(self) -> str:
-        """Return selected flow unit ('liter' or 'cubic_meter')."""
-        return self._flow_unit
-
-    @property
-    def _flow_factor(self) -> float:
-        """Neviweb return data in mililiters and we already divide by 1000 to get it in L."""
-        return 1.0 if self._flow_unit == "liter" else 0.001
-
-    @property
     def is_open(self):
         """Return current operation i.e. OPEN, CLOSED."""
         return self._onoff != MODE_OFF
@@ -829,55 +811,6 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
     def have_stat(self) -> bool:
         """Return True if device have energy statistic from Neviweb."""
         return self._have_stat
-
-    @property
-    def total_flow_count(self):
-        """Return total water volume consumed."""
-        if self._total_kwh_count is not None:
-            return round(self._total_kwh_count * self._flow_factor, 3)
-        return None
-
-    @property
-    def monthly_flow_count(self):
-        """Return monthly water volume consumed."""
-        if self._monthly_kwh_count is not None:
-            return round(self._monthly_kwh_count * self._flow_factor, 3)
-        return None
-
-    @property
-    def daily_flow_count(self):
-        """Return daily water volume consumed."""
-        if self._daily_kwh_count is not None:
-            return round(self._daily_kwh_count * self._flow_factor, 3)
-        return None
-
-    @property
-    def hourly_flow_count(self):
-        """Return hourly water volume consumed."""
-        if self._hourly_kwh_count is not None:
-            return round(self._hourly_kwh_count * self._flow_factor, 3)
-        return None
-
-    @property
-    def hourly_flow(self) -> float | None:
-        """Return water volume consumed during the last completed hour."""
-        if self._hour_kwh is not None:
-            return round(self._hour_kwh * self._flow_factor, 3)
-        return None
-
-    @property
-    def daily_flow(self) -> float | None:
-        """Return water volume consumed during the current day."""
-        if self._today_kwh is not None:
-            return round(self._today_kwh * self._flow_factor, 3)
-        return None
-
-    @property
-    def monthly_flow(self) -> float | None:
-        """Return water volume consumed during the current month."""
-        if self._month_kwh is not None:
-            return round(self._month_kwh * self._flow_factor, 3)
-        return None
 
     @property
     def flowmeter_timer(self):
@@ -1119,13 +1052,6 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
             is_water=True,
         )
 
-        self._total_kwh_count = stats["total_kwh_count"]
-        self._monthly_kwh_count = stats["monthly_kwh_count"]
-        self._daily_kwh_count = stats["daily_kwh_count"]
-        self._hourly_kwh_count = stats["hourly_kwh_count"]
-        self._month_kwh = stats["month_kwh"]
-        self._today_kwh = stats["today_kwh"]
-        self._hour_kwh = stats["hour_kwh"]
         self._mark = stats["marker"]
 
         self.async_write_ha_state()
@@ -1529,13 +1455,6 @@ class Neviweb130WifiValve(Neviweb130Valve):
                     "flow_meter_divisor": self._flowmeter_divisor,
                     "flow_meter_model": self._flowmeter_model,
                     "occupancy_sensor_delay": neviweb_to_ha_delay(self._occupancy_delay),
-                    "total_flow_count": self._total_kwh_count,
-                    "monthly_flow_count": self._monthly_kwh_count,
-                    "daily_flow_count": self._daily_kwh_count,
-                    "hourly_flow_count": self._hourly_kwh_count,
-                    "hourly_flow": self._hour_kwh,
-                    "daily_flow": self._today_kwh,
-                    "monthly_flow": self._month_kwh,
                     "last_flow_stat_update": self._mark,
                     "rssi": self._rssi,
                 }
@@ -1800,13 +1719,6 @@ class Neviweb130MeshValve(Neviweb130Valve):
                 "flowmeter_enabled": self._flowmeter_enabled,
                 "water_leak_status": self._water_leak_status,
                 "battery_alert": alert_to_text(self._battery_alert, "bat"),
-                "total_flow_count": self._total_kwh_count,
-                "monthly_flow_count": self._monthly_kwh_count,
-                "daily_flow_count": self._daily_kwh_count,
-                "hourly_flow_count": self._hourly_kwh_count,
-                "hourly_flow": self._hour_kwh,
-                "daily_flow": self._today_kwh,
-                "monthly_flow": self._month_kwh,
                 "last_flow_stat_update": self._mark,
                 "rssi": self._rssi,
                 "sku": self._sku,
@@ -2028,13 +1940,6 @@ class Neviweb130WifiMeshValve(Neviweb130Valve):
                 "flow_meter_alarm_length": self._flowmeter_alarm_length,
                 "flowmeter_options": trigger_close(self._flowmeter_opt_action, self._flowmeter_opt_alarm),
                 "water_leak_status": self._water_leak_status,
-                "total_flow_count": self._total_kwh_count,
-                "monthly_flow_count": self._monthly_kwh_count,
-                "daily_flow_count": self._daily_kwh_count,
-                "hourly_flow_count": self._hourly_kwh_count,
-                "hourly_flow": self._hour_kwh,
-                "daily_flow": self._today_kwh,
-                "monthly_flow": self._month_kwh,
                 "last_flow_stat_update": self._mark,
                 "sku": self._sku,
                 "device_model": self._device_model,
