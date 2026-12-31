@@ -314,7 +314,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if unload_ok:
         hass.data[DOMAIN].pop(entry.entry_id)
 
-        # Si c'est la dernière entrée active, nettoyer le timer horaire et sauvegarder le Store
+        # If this was the last active entry, stop the hourly timer and save the store
         remaining_entries = [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id]
         if not remaining_entries:
             if unsub := hass.data[DOMAIN].pop("stats_unsub", None):
@@ -357,7 +357,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN].setdefault(entry.entry_id, {})
 
-    # Partager le DailyRequestCounter entre tous les comptes (quota global par IP Sinopé)
+    # Share the DailyRequestCounter between all accounts (Sinopé has one quota per IP)
     if "counter" not in hass.data[DOMAIN]:
         counter = DailyRequestCounter(hass)
         await counter.async_load()
@@ -403,7 +403,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.config_entries.async_update_entry(entry, data=new_data)
         _LOGGER.debug("Migrated config entry: added safe_mode=%s", DEFAULT_SAFE_MODE)
 
-    # Register the event listener for Home Assistant stop event (une seule fois)
+    # Register the event listener for Home Assistant stop event (only once)
     if not hass.data[DOMAIN].get("stop_listener_registered"):
         hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, partial(async_shutdown, hass))
         hass.data[DOMAIN]["stop_listener_registered"] = True
@@ -472,7 +472,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     request_limit = entry.options.get(CONF_REQUEST_LIMIT, DEFAULT_REQUEST_LIMIT)
     hass.data[DOMAIN][entry.entry_id]["request_limit"] = request_limit
 
-    # Initialiser l'ordonnanceur séquentiel des stats (partagé entre tous les comptes)
+    # Create the scheduler that updates the stats one device at a time (shared between all accounts)
     if "stats_scheduler" not in hass.data[DOMAIN]:
         stats_scheduler = NeviwebStatsScheduler(
             hass=hass,
@@ -487,8 +487,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         def _on_hourly_stat_tick(now: datetime) -> None:
             hass.async_create_task(stats_scheduler.async_run_all())
 
-        # Moment aléatoire entre HH:10 et HH:15, choisi à chaque démarrage, pour que les installations
-        # n'interrogent pas toutes Neviweb à la même seconde
+        # Random time between HH:10 and HH:15, chosen at each start, so that all installations don't
+        # call Neviweb at the same second
         minute, second = random.randint(10, 14), random.randint(0, 59)
         _LOGGER.debug("Hourly stats will be updated at HH:%02d:%02d", minute, second)
         hass.data[DOMAIN]["stats_unsub"] = async_track_time_change(

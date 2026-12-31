@@ -1383,7 +1383,7 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
 
         lock = value["lock"]
 
-        # Déterminer si l’appareil est Wi-Fi
+        # Check if the device is Wi-Fi
         wifi = self._is_wifi_load or self._is_wifi_tank_load
 
         # Call client
@@ -1401,7 +1401,7 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
             )
             return False
 
-        # Mise à jour locale seulement si succès
+        # Update locally only on success
         self._keypad = lock
         return True
 

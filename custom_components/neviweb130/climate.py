@@ -2650,7 +2650,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
     def target_cool_temperature(self) -> float | None:
         """Return the cooling temperature we try to reach."""
 
-        # temp est toujours un float
+        # temp is always a float
         if self._target_cool is not None:
             temp = self._target_cool
         else:
@@ -2929,7 +2929,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
             )
             return False
 
-        # Mise à jour locale seulement si succès
+        # Update locally only on success
         self._keypad = value["lock"]
         return True
 
