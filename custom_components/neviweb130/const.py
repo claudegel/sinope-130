@@ -649,17 +649,10 @@ MODEL_ATTRIBUTES = {
             "pi_heating_demand",
             "weather_icon",
         ],
-        "number": [
-            "max_temp",
-            "min_temp",
-            "setpoint_away",
-        ],
+        "number": [],
         "select": [
             "backlight",
-            "cycle_length",
-            "early_start",
             "keypad_status",
-            "occupancy_mode",
             "temp_format",
         ],
         "binary_sensor": ["activation"],
