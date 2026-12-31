@@ -418,6 +418,13 @@ UPDATE_LITE_ATTRIBUTES = [
     ATTR_TEMP,
 ]
 
+UPDATE_THEWF_ATTRIBUTES = [
+    ATTR_OUTPUT_PERCENT_DISPLAY,
+    ATTR_ROOM_SETPOINT,
+    ATTR_ROOM_TEMPERATURE,
+    ATTR_TEMP,
+]
+
 UPDATE_HP_ATTRIBUTES = [
     ATTR_ROOM_SETPOINT,
     ATTR_ROOM_SETPOINT_MAX,
@@ -4726,7 +4733,8 @@ class Neviweb130WifiThermostat(Neviweb130Thermostat):
 
 
 class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
-    """Implementation of Neviweb TH1133WF, TH1133CR, TH1134WF, TH1134CR and THEWF01 thermostats."""
+    """Implementation of Neviweb TH1133WF, TH1133CR, TH1134WF, TH1134CR and THEWF01 thermostats.
+    Device THEWF01 is a basic thermostat with limited attributes."""
 
     _attr_precision = 1.0
     _attr_target_temperature_step = 1.0
@@ -4747,23 +4755,34 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
     @override
     async def async_update(self) -> None:
         if self._active:
-            LITE_ATTRIBUTES = [
-                ATTR_ROOM_TEMP_DISPLAY,
-                ATTR_CYCLE_LENGTH,
-                ATTR_OUTPUT1,
-                ATTR_WIFI,
-                ATTR_WIFI_KEYPAD,
-                ATTR_SETPOINT_MODE,
-                ATTR_OCCUPANCY,
-                ATTR_BACKLIGHT_AUTO_DIM,
-                ATTR_EARLY_START,
-                ATTR_ROOM_SETPOINT_AWAY,
-                ATTR_INTERLOCK_PARTNER,
-                ATTR_INTERLOCK_ID,
-            ]
+            if self._device_model == "343":
+                LITE_ATTRIBUTES = [
+                    ATTR_BACKLIGHT_AUTO_DIM,
+                    ATTR_ROOM_TEMP_DISPLAY,
+                    ATTR_SETPOINT_MODE,
+                    ATTR_WIFI,
+                    ATTR_WIFI_KEYPAD,
+                ]
+                attributes = UPDATE_THEWF_ATTRIBUTES + LITE_ATTRIBUTES
+            else:
+                LITE_ATTRIBUTES = [
+                    ATTR_BACKLIGHT_AUTO_DIM,
+                    ATTR_CYCLE_LENGTH,
+                    ATTR_EARLY_START,
+                    ATTR_INTERLOCK_ID,
+                    ATTR_INTERLOCK_PARTNER,
+                    ATTR_OCCUPANCY,
+                    ATTR_OUTPUT1,
+                    ATTR_ROOM_SETPOINT_AWAY,
+                    ATTR_ROOM_TEMP_DISPLAY,
+                    ATTR_SETPOINT_MODE,
+                    ATTR_WIFI,
+                    ATTR_WIFI_KEYPAD,
+                ]
+                attributes = UPDATE_LITE_ATTRIBUTES + LITE_ATTRIBUTES
+
             """Get the latest data from Neviweb and update the state."""
             start = time.time()
-            attributes = UPDATE_LITE_ATTRIBUTES + LITE_ATTRIBUTES
             _LOGGER.debug("Updated attributes for %s (firmware: %s): %s", self._name, self._firmware, attributes)
             device_data: dict[str, Any]
             if self.safe_mode:
@@ -4798,49 +4817,53 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
                     target = float(device_data[ATTR_ROOM_SETPOINT])
                     if not ignore_early_update(self._name, self._last_setpoint_change, ATTR_ROOM_SETPOINT, target):
                         self._target_temp = target
-                    self._min_temp = device_data[ATTR_ROOM_SETPOINT_MIN]
-                    self._max_temp = device_data[ATTR_ROOM_SETPOINT_MAX]
                     self._temperature_format = device_data[ATTR_TEMP]
-                    if ATTR_DRSETPOINT in device_data:
-                        self._drsetpoint_status = device_data[ATTR_DRSETPOINT]["status"]
-                        self._drsetpoint_value = (
-                            device_data[ATTR_DRSETPOINT]["value"]
-                            if device_data[ATTR_DRSETPOINT]["value"] is not None
-                            else 0
-                        )
-                    if ATTR_DRSTATUS in device_data:
-                        self._drstatus_active = device_data[ATTR_DRSTATUS]["drActive"]
-                        self._drstatus_optout = device_data[ATTR_DRSTATUS]["optOut"]
-                        self._drstatus_setpoint = device_data[ATTR_DRSTATUS]["setpoint"]
-                        self._drstatus_abs = device_data[ATTR_DRSTATUS]["powerAbsolute"]
-                        self._drstatus_rel = device_data[ATTR_DRSTATUS]["powerRelative"]
-                        self._drstatus_onOff = device_data[ATTR_DRSTATUS]["onOff"]
                     percent = device_data.get(ATTR_OUTPUT_PERCENT_DISPLAY, {}).get("percent")
                     if not ignore_early_update(
                         self._name, self._last_setpoint_change, ATTR_OUTPUT_PERCENT_DISPLAY, percent
                     ):
                         # Accept heat_level received (delay passed)
                         self._heat_level = percent
-                    self._heat_source_type = device_data[ATTR_OUTPUT_PERCENT_DISPLAY]["sourceType"]
+                    output_percent = device_data.get(ATTR_OUTPUT_PERCENT_DISPLAY, {})
+                    if output_percent is not None:
+                        self._heat_source_type = output_percent.get("sourceType", self._heat_source_type)
                     self._operation_mode = device_data[ATTR_SETPOINT_MODE]
-                    self._occupancy = device_data[ATTR_OCCUPANCY]
                     wifi_keypad = device_data.get(ATTR_WIFI_KEYPAD)
                     if wifi_keypad is not None:
                         self._keypad = lock_to_ha(wifi_keypad)
                     self._rssi = device_data.get(ATTR_WIFI, self._rssi)
                     self._backlight = backlight_to_ha(device_data[ATTR_BACKLIGHT_AUTO_DIM])
-                    self._early_start = device_data[ATTR_EARLY_START]
-                    self._target_temp_away = device_data[ATTR_ROOM_SETPOINT_AWAY]
-                    self._load1 = device_data[ATTR_OUTPUT1]
-                    cycle_length = device_data.get(ATTR_CYCLE_LENGTH)
-                    if cycle_length is not None:
-                        self._wifi_cycle_length = neviweb_to_ha(cycle_length)
                     room_display = device_data.get(ATTR_ROOM_TEMP_DISPLAY, {})
                     self._temp_display_value = room_display.get("value", self._temp_display_value)
                     self._temp_display_status = room_display.get("status", self._temp_display_status)
-                    self._interlock_id = device_data.get(ATTR_INTERLOCK_ID, self._interlock_id)
-                    self._interlock_partner = device_data.get(ATTR_INTERLOCK_PARTNER, self._interlock_partner)
-                    self._set_have_stat(bool(self._load1 and self._load1 > 0))
+
+                    if self._device_model != "343":
+                        self._min_temp = device_data.get(ATTR_ROOM_SETPOINT_MIN, self._min_temp)
+                        self._max_temp = device_data.get(ATTR_ROOM_SETPOINT_MAX, self._max_temp)
+                        if ATTR_DRSETPOINT in device_data:
+                            self._drsetpoint_status = device_data[ATTR_DRSETPOINT]["status"]
+                            self._drsetpoint_value = (
+                                device_data[ATTR_DRSETPOINT]["value"]
+                                if device_data[ATTR_DRSETPOINT]["value"] is not None
+                                else 0
+                            )
+                        if ATTR_DRSTATUS in device_data:
+                            self._drstatus_active = device_data[ATTR_DRSTATUS]["drActive"]
+                            self._drstatus_optout = device_data[ATTR_DRSTATUS]["optOut"]
+                            self._drstatus_setpoint = device_data[ATTR_DRSTATUS]["setpoint"]
+                            self._drstatus_abs = device_data[ATTR_DRSTATUS]["powerAbsolute"]
+                            self._drstatus_rel = device_data[ATTR_DRSTATUS]["powerRelative"]
+                            self._drstatus_onOff = device_data[ATTR_DRSTATUS]["onOff"]
+                        self._occupancy = device_data.get(ATTR_OCCUPANCY, self._occupancy)
+                        self._early_start = device_data.get(ATTR_EARLY_START, self._early_start)
+                        self._target_temp_away = device_data.get(ATTR_ROOM_SETPOINT_AWAY, self._target_temp_away)
+                        self._load1 = device_data.get(ATTR_OUTPUT1, self._load1)
+                        cycle_length = device_data.get(ATTR_CYCLE_LENGTH)
+                        if cycle_length is not None:
+                            self._wifi_cycle_length = neviweb_to_ha(cycle_length)
+                        self._interlock_id = device_data.get(ATTR_INTERLOCK_ID, self._interlock_id)
+                        self._interlock_partner = device_data.get(ATTR_INTERLOCK_PARTNER, self._interlock_partner)
+                        self._set_have_stat(bool(self._load1 and self._load1 > 0))
 
                 elif device_data["errorCode"] == "ReadTimeout":
                     _LOGGER.warning(
@@ -4877,6 +4900,7 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
                     self._id,
                     err,
                 )
+
             try:
                 await self.async_get_weather()
             except (KeyError, TypeError, ValueError, AttributeError) as err:
@@ -4893,6 +4917,7 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
                     self._id,
                     err,
                 )
+
         else:
             if time.time() - self._snooze > SNOOZE_TIME:
                 self._active = True
@@ -4917,46 +4942,55 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
         data = {}
         data.update(
             {
-                "occupancy": self._occupancy,
                 "neviweb_occupancy_mode": self._occupancy_mode,
                 "temp_display_value": self._temp_display_value,
                 "temp_display_status": self._temp_display_status,
                 "temp_display_error": self._room_temp_error,
-                "source_type": self._heat_source_type,
-                "early_start": self._early_start,
-                "setpoint_away": self._target_temp_away,
-                "load_watt_1": self._load1,
-                "cycle_length": self._wifi_cycle_length,
                 "error_code": self._error_code,
                 "heat_level": self._heat_level,
                 "pi_heating_demand": self._heat_level,
+                "source_type": self._heat_source_type,
                 "icon_type": self.icon_type,
                 "keypad": self._keypad,
                 "backlight": self._backlight,
                 "temperature_format": self._temperature_format,
-                "setpoint_max": self._max_temp,
-                "setpoint_min": self._min_temp,
-                "eco_status": self._drstatus_active,
-                "eco_optOut": self._drstatus_optout,
-                "eco_setpoint": self._drstatus_setpoint,
-                "eco_power_relative": self._drstatus_rel,
-                "eco_power_absolute": self._drstatus_abs,
-                "eco_onOff": self._drstatus_onOff,
-                "eco_setpoint_status": self._drsetpoint_status,
-                "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
-                "last_energy_stat_update": self._mark,
-                "interlock_id": self._interlock_id,
-                "interlock_partner": self._interlock_partner,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
                 "rssi": self._rssi,
+            }
+        )
+        if self._device_model != "343":
+            data.update(
+                {
+                    "occupancy": self._occupancy,
+                    "early_start": self._early_start,
+                    "setpoint_away": self._target_temp_away,
+                    "load_watt_1": self._load1,
+                    "cycle_length": self._wifi_cycle_length,
+                    "setpoint_max": self._max_temp,
+                    "setpoint_min": self._min_temp,
+                    "eco_status": self._drstatus_active,
+                    "eco_optOut": self._drstatus_optout,
+                    "eco_setpoint": self._drstatus_setpoint,
+                    "eco_power_relative": self._drstatus_rel,
+                    "eco_power_absolute": self._drstatus_abs,
+                    "eco_onOff": self._drstatus_onOff,
+                    "eco_setpoint_status": self._drsetpoint_status,
+                    "eco_setpoint_delta": self._drsetpoint_value,
+                    "total_kwh_count": self._total_kwh_count,
+                    "monthly_kwh_count": self._monthly_kwh_count,
+                    "daily_kwh_count": self._daily_kwh_count,
+                    "hourly_kwh_count": self._hourly_kwh_count,
+                    "hourly_kwh": self._hour_kwh,
+                    "daily_kwh": self._today_kwh,
+                    "monthly_kwh": self._month_kwh,
+                    "last_energy_stat_update": self._mark,
+                    "interlock_id": self._interlock_id,
+                    "interlock_partner": self._interlock_partner,
+                }
+            )
+        data.update(
+            {
                 "sku": self._sku,
                 "device_model": self._device_model,
                 "device_model_cfg": self._device_model_cfg,
