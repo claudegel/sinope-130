@@ -31,7 +31,7 @@ Signaler un problème ou proposer une amélioration : [Créer une issue](https:/
 - [Compteur de requêtes](#compteur-de-requetes-quotidiennes-neviweb)
 - [Multi instance (obsolète)](#execution-de-plusieurs-instances-de-neviweb130-pour-gerer-differents-comptes-neviweb)
 - [Services / Actions](#services-personnalises-actions)
-- [Services / Actions V2](#services-personnalises-Actions-v2)
+- [Services / Actions V2](#services-personnalises-actions-v2)
 - [Journalisation](#journalisation-pour-le-debogage)
 - [Éco-Sinopé](#capter-le-signal-eco-sinope-de-neviweb-pour-les-periodes-de-pointe)
 - [Statistiques d'énergie](#statistiques-pour-lénergie)
@@ -517,6 +517,8 @@ Les paramètres sont:
   - logging, seulement dans les log
   - Notification, on reçois une notification en cas de déconnections d'appareil
   - Both, "Notification" plus "logging"
+- Update_method : valeur par défaut « neviweb130 », autre option possible « marketplace ». Une fois sélectionnée, la carte de mise
+  à jour correspondante sera activée. L'autre carte sera masquée.
 - ID d'appareil à mettre à jour en mode sans échec. Pour les appareils problématiques (Wi-Fi ?) Inscrire l'id de l'appareil.
 
 Ensuite Neviweb130-V2 est rechargé et commencera à récupérer les appareils de Neviweb.
@@ -607,14 +609,15 @@ Neviweb130 inclut désormais un système de mise à jour complet qui comprend :
   - rollback_status : si une mise à jour échoue, la dernière version active sera restaurée.
   - update_percentage : Afficher un curseur pour le suivi du processus de mise à jour.
 
-Vous devrez désactiver la carte de mise à jour de Marketplace pour Neviweb130 ou vous recevrez deux notifications de mise à jour avec deux cartes
-de mise à jour. Cela peut être fait dans paramètres → appareils et services → Entités. Recherchez  **update.sinope_neviweb130_update**
-et désactivez l'option `Visible` si elle est active. Cliquer sur la molette de configuration et désactiver l'option `Visible`.
-Il sera toujours possible de faire une mise à jour ou télécharger une autre version via Marketplace.
-Il faut éviter de désactiver **update.neviweb130_update** qui est l'updater de neviweb130.
+Nous avons ajouté un nouveau paramètre dans le `config_flow`, nommé **update_method**, qui permet à l'utilisateur de choisir la méthode 
+de mise à jour à utiliser. L'option par défaut est « neviweb130 », mais l'utilisateur peut opter pour « marketplace ». Une fois ce choix 
+effectué, le composant « neviweb130 » se rechargera automatiquement. Il n'est pas nécessaire de redémarrer Home Assistant.
 
-Vous pouvez aussi attendre une nouvelle mise à jour, ouvrir la carte de mise à jour de Marketplace et cliquer sur la
-molette de configuration pour désactiver l'option `Visible`.
+Si l'option « neviweb130 » est sélectionnée, l'entité de mise à jour « Marketplace » — **update.sinope_neviweb130_update** — sera masquée.
+Si l'option « marketplace » est choisie, la plateforme de mise à jour « neviweb130 » ne sera pas chargée et l'entité **update.neviweb130_update**
+ne sera pas disponible.
+
+Il restera toujours possible d'effectuer des mises à jour manuelles ou de télécharger « neviweb130 » via la Marketplace.
 
 Pour recevoir les versions bêta / préversions de neviweb130:
 - Paramètres → Appareils et services → Entités
@@ -626,7 +629,8 @@ Marketplace proposera alors les versions préliminaires de Neviweb130.
 L'updater de Neviweb130 présentera aussi les versions bêta en les affichant de manière spécifique pour s'assurer que
 l'utilisateur sait de quoi il s'agit.
 
-## Compteur de requêtes quotidiennes Neviweb
+## Compteur de requetes quotidiennes Neviweb
+
 Comme Sinopé est de plus en plus pointilleux sur le nombre de requêtes par jour, la limite est fixée à 30000. Si vous atteignez cette limite, vous
 serez déconnecté jusqu'à minuit. C'est très mauvais si vous possédez de nombreux appareils ou si vous développez sur neviweb130.
 J'ai ajouté un compteur de requêtes Neviweb quotidien qui est réinitialisé à 0 à minuit et qui survit à un  redémarrage de HA. Cela crée un
@@ -634,7 +638,7 @@ sensor `sensor.neviweb130_daily_requests` qui augmentent à chaque requête : mi
 Le capteur survit au redémarrage de HA et est remis à 0 à minuit tous les soirs.
 
 De cette façon, il est possible d'améliorer votre `scan_interval` pour obtenir la fréquence la plus élevée sans dépasser la limite.
-Lorsqu'il atteint 25 000 requêtes, neviweb130 enverra une notification. A terme, cette limite d'avertissement sera configurable.
+Lorsqu'il atteint 25 000 requêtes, neviweb130 enverra une notification. Cette limite d'avertissement est configurable vis les options dans le config_flow.
 
 ## Execution de plusieurs instances de neviweb130 pour gerer differents comptes Neviweb.
 > Cette section fonctionne toujours mais comme Neviweb130 prend désormais directement en charge le multi-compte, elle devient obsolète.
@@ -802,7 +806,7 @@ Les actions dont vous avez besoin sont spécifiques à chaque type d’entité :
 Dans la V2, vous pouvez utiliser directement les entités de type `sensor` et `binary_sensor`. Il n’est plus nécessaire, par exemple,
 de créer des capteurs de type « template » pour les statistiques énergétiques. Chaque attribut devant être suivi dispose d’un
 capteur dédié, créé comme suit:
-ex: Total_kwh_count, **sensor.neviweb130_climate_th1124wf_total_kwh_count**
+ex. : Consommation quotidienne, **sensor.neviweb130_climate_th1124wf_daily_usage**
 
 Vous pouvez trouver le nom de l’entité de la même manière que pour les éléments « select », « number », « button » et « switch »
 mentionnés ci-dessus.
@@ -864,56 +868,69 @@ Il est alors possible de réaliser une automatisation pour préparer tous les ap
 de l'attribut eco_status de «off» à «on».
 
 ## Statistiques pour l'énergie
-Neviweb renvoie les données d'énergie sous forme de trois listes de **périodes UTC** : les ~46 dernières heures, les
-31 derniers jours et jusqu'aux 24 derniers mois. Chaque enregistrement contient l'énergie consommée jusqu'ici pendant
-cette période ; les derniers enregistrements quotidien et mensuel correspondent au jour et au mois en cours (non
-terminés). À partir de ces listes, l'intégration ajoute les attributs suivants (en kWh) :
+Cette section décrit la V2 (v5.0.0 et plus).
 
-| Attribut | Signification |
+Chaque appareil ayant des statistiques d'énergie possède cinq capteurs :
+
+| Capteur | Signification |
 |---|---|
-| `hourly_kwh_count` | Énergie consommée pendant la journée UTC en cours. Remise à zéro à 00 h 00 UTC (19 h ou 20 h, heure de l'Est). |
-| `daily_kwh_count` | Énergie consommée pendant le mois UTC en cours. Remise à zéro le 1er à 00 h 00 UTC. |
-| `monthly_kwh_count` | Énergie consommée pendant l'année UTC en cours. Remise à zéro le 1er janvier à 00 h 00 UTC. |
-| `total_kwh_count` | Somme de toutes les données mensuelles renvoyées par Neviweb, soit au plus les 24 derniers mois. |
-| `hourly_kwh` | Énergie de la dernière heure publiée par Neviweb. |
-| `daily_kwh` | Énergie de la journée UTC en cours jusqu'ici (dernière donnée quotidienne). |
-| `monthly_kwh` | Énergie du mois UTC en cours jusqu'ici (dernière donnée mensuelle). |
-| `last_energy_stat_update` | Début (UTC) du dernier enregistrement horaire. |
+| **Consommation horaire** (`hourly_usage`) | Énergie consommée pendant la dernière heure publiée par Neviweb. |
+| **Consommation quotidienne** (`daily_usage`) | Énergie consommée aujourd'hui, depuis minuit, heure locale. |
+| **Consommation mensuelle** (`monthly_usage`) | Énergie consommée ce mois-ci. |
+| **Consommation annuelle** (`yearly_usage`) | Énergie consommée cette année. |
+| **Consommation totale** (`total_usage`) | Énergie consommée depuis la première donnée reçue de Neviweb. |
+
+ex. : **sensor.neviweb130_climate_th1124wf_daily_usage** (si HA est en français, le nom de l'entité peut être en
+français, par exemple `..._consommation_quotidienne`)
+
+Ils sont affichés en kWh. Pour choisir une autre unité, ouvrez les paramètres ⚙️ de l'entité.
 
 À savoir :
-- Les statistiques sont récupérées sur Neviweb environ toutes les 30 minutes ; la première interrogation démarre
-  environ 5 minutes après le redémarrage de HA. D'ici là, les attributs ci-dessus sont vides (`None`).
-- Neviweb publie ses données avec un retard de 2 à 3 heures. L'attribut `last_energy_stat_update` indique l'heure
-  couverte par les données.
-- Toutes les périodes sont en UTC, car les données quotidiennes et mensuelles de Neviweb sont des jours et des mois
-  UTC ; elles ne peuvent pas être converties en jours locaux.
-- Appareils ayant plus de 24 mois de données : `total_kwh_count` diminue chaque mois lorsque le mois le plus ancien
-  sort de la fenêtre de Neviweb.
+- Neviweb publie ses données avec un retard de 1 à 3 heures. Toutes les périodes se terminent à la dernière heure
+  publiée : juste après minuit, `daily_usage` peut donc encore indiquer la journée précédente.
+- Les jours, les mois et les années sont à l'heure locale. Pendant le premier mois et la première année suivant
+  l'installation, ils peuvent commencer à 00 h 00 UTC, car les anciennes données de Neviweb sont des jours et des mois
+  UTC.
+- Un capteur est `inconnu` lorsque sa valeur ne peut pas être calculée exactement, par exemple avant la première mise à
+  jour ou s'il manque des données autour de minuit. Il n'affiche jamais 0 à la place.
+- Les données sont mises à jour toutes les heures, à un moment aléatoire entre HH:10 et HH:15, choisi au démarrage de HA.
+
+### Comment les données sont conservées
+Neviweb renvoie trois listes : les ~46 dernières heures, les 31 derniers jours et jusqu'aux 24 derniers mois, toutes en
+**périodes UTC**. L'intégration les conserve telles quelles dans les statistiques à long terme de Home Assistant, dans
+trois tables par appareil (heures, jours et mois), et calcule les capteurs à partir d'elles. Elles ne sont jamais
+supprimées : `total_usage` n'est donc pas limité aux 24 derniers mois.
+
+- Si Neviweb corrige une donnée, la nouvelle valeur remplace l'ancienne.
+- Après un arrêt de HA, les périodes manquantes sont récupérées tant que Neviweb les a encore.
+- S'il manque une heure, rien n'est inventé : le jour ou le mois est utilisé si son total est connu.
+- Si les données se contredisent (par exemple, si la somme des heures d'un jour dépasse le total du jour), un message
+  s'affiche dans Paramètres → Système → Réparations.
 
 ### Suivez la consommation d'énergie dans le tableau de bord HA Energy
-Pour ajouter un appareil au tableau de bord Énergie de Home Assistant, créez un [Template sensor](https://www.home-assistant.io/integrations/template/)
-dans configuration.yaml. Utilisez l'un des attributs `*_count` avec `state_class: total_increasing` ; leurs remises à
-zéro sont gérées par Home Assistant. La ligne `availability` rend le capteur indisponible jusqu'au premier sondage,
-afin qu'un redémarrage ne compte pas toute la valeur une seconde fois.
-```yaml
-template:
-  - sensor:
-      - name: "Basement energy usage"
-        unique_id: sensor.basement_energy_usage
-        unit_of_measurement: "kWh"
-        device_class: energy
-        state_class: total_increasing
-        availability: >-
-          {{ state_attr("climate.neviweb130_th1124zb_basement","hourly_kwh_count") is not none }}
-        state: >-
-          {{ state_attr("climate.neviweb130_th1124zb_basement","hourly_kwh_count") }}
-```
-`hourly_kwh_count` est recommandé. `total_kwh_count` fonctionne aussi, mais pour les appareils ayant plus de 24 mois de
-données, sa baisse mensuelle est comptée par Home Assistant comme une remise à zéro. N'utilisez pas `hourly_kwh`,
-`daily_kwh` ou `monthly_kwh` ici : ils montent et descendent, ce que le tableau de bord Énergie ne peut pas utiliser.
+Aucun template sensor n'est nécessaire. Dans Paramètres → Tableaux de bord → Énergie, ajoutez une consommation et
+choisissez la statistique portant le nom de votre appareil, suivi de `Energy` (son identifiant est
+`neviweb130:energy_<id de l'appareil>`). Chaque heure est enregistrée à son heure réelle, même si Neviweb la publie plus
+tard.
 
-En raison du retard de Neviweb, le tableau de bord Énergie enregistre la consommation au moment du sondage : les
-valeurs horaires apparaissent avec 2 à 3 heures de retard. Les totaux quotidiens sont exacts.
+Cette statistique contient seulement les heures reçues de Neviweb. Son total peut donc être inférieur à `total_usage`,
+qui compte aussi la période précédant l'installation. Les capteurs de consommation eux-mêmes ne sont pas destinés au
+tableau de bord Énergie et n'y sont pas proposés.
+
+### Anciens noms
+Les cinq capteurs de consommation remplacent tous les anciens capteurs et attributs de statistiques, qui sont supprimés :
+utilisez les nouveaux capteurs dans vos tableaux de bord, templates et automatisations. Certains anciens noms portaient à
+confusion : par exemple, `monthly_kwh_count` était le total de l'année.
+
+| Supprimé | Nouveau capteur |
+|---|---|
+| `hourly_kwh` | `hourly_usage` |
+| `daily_kwh`, `hourly_kwh_count` | `daily_usage` |
+| `monthly_kwh`, `daily_kwh_count` | `monthly_usage` |
+| `monthly_kwh_count` | `yearly_usage` |
+| `total_kwh_count` | `total_usage` |
+
+Dans la V1, les périodes étaient en UTC et `total_kwh_count` était limité aux 24 derniers mois.
 
 ## Localisation
 Neviweb130 est désormais traduit en français pour les messages d'erreurs et de notifications. La traduction se fait
@@ -925,37 +942,28 @@ Si vous modifiez les fichiers de traduction, vous devrez non seulement recharger
 HA pour forcer HA à recharger correctement les traductions.
 
 ## Statistique pour le capteur de débit Sedna
-Les mêmes statistiques sont disponibles pour le débitmètre de la valve Sedna, en m³ (mètres cubes), l'unité attendue
-par le tableau de bord Énergie. Les périodes, l'interrogation, le retard et les limites sont les mêmes que pour
-l'énergie ci-dessus.
+Les valves Sedna munies d'un débitmètre ont les cinq mêmes capteurs, pour l'eau : `hourly_usage`, `daily_usage`,
+`monthly_usage`, `yearly_usage` et `total_usage`.
 
-| Attribut | Signification |
-|---|---|
-| `hourly_flow_count` | Eau consommée pendant la journée UTC en cours. Remise à zéro à 00 h 00 UTC. |
-| `daily_flow_count` | Eau consommée pendant le mois UTC en cours. Remise à zéro le 1er à 00 h 00 UTC. |
-| `monthly_flow_count` | Eau consommée pendant l'année UTC en cours. Remise à zéro le 1er janvier à 00 h 00 UTC. |
-| `total_flow_count` | Somme de toutes les données mensuelles renvoyées par Neviweb, soit au plus les 24 derniers mois. |
-| `hourly_flow` | Eau consommée pendant la dernière heure publiée par Neviweb. |
-| `daily_flow` | Eau consommée pendant la journée UTC en cours jusqu'ici. |
-| `monthly_flow` | Eau consommée pendant le mois UTC en cours jusqu'ici. |
-| `last_flow_stat_update` | Début (UTC) du dernier enregistrement horaire. |
+ex. : **sensor.neviweb130_valve_water_valve_daily_usage**
+
+Ils sont affichés en litres, ou en gallons si HA utilise les unités américaines. Pour choisir une autre unité (m³...),
+ouvrez les paramètres ⚙️ de l'entité. Tout le reste est identique à l'[énergie](#statistiques-pour-lénergie).
 
 ### Suivez la consommation d'eau dans le tableau de bord HA Energy
-Créez un [Template sensor](https://www.home-assistant.io/integrations/template/) dans configuration.yaml :
-```yaml
-template:
-  - sensor:
-      - name: "Sedna Water Flow"
-        unique_id: sensor.sedna_water_flow
-        unit_of_measurement: "m³"
-        device_class: water
-        state_class: total_increasing
-        availability: >-
-          {{ state_attr("valve.neviweb130_valve_water_valve","hourly_flow_count") is not none }}
-        state: >-
-          {{ state_attr("valve.neviweb130_valve_water_valve","hourly_flow_count") }}
-```
-Comme pour l'énergie, utilisez un attribut `*_flow_count`, et non `hourly_flow`, `daily_flow` ou `monthly_flow`.
+Dans Paramètres → Tableaux de bord → Énergie, ajoutez une source d'eau et choisissez la statistique portant le nom de
+votre valve, suivi de `Water` (son identifiant est `neviweb130:water_<id de l'appareil>`).
+
+### Anciens noms des capteurs de débit
+Ces capteurs et attributs, ainsi que le choix L/m³, sont supprimés. HA convertit l'unité des nouveaux capteurs.
+
+| Supprimé | Nouveau capteur |
+|---|---|
+| `hourly_flow` | `hourly_usage` |
+| `daily_flow`, `hourly_flow_count` | `daily_usage` |
+| `monthly_flow`, `daily_flow_count` | `monthly_usage` |
+| `monthly_flow_count` | `yearly_usage` |
+| `total_flow_count` | `total_usage` |
 
 ## Depannage
 si vous voyez votre appareil dans le journal, mais qu'il n'apparaît pas dans la liste des entités, vous devez ajouter le numéro de modèle de l'appareil dans le

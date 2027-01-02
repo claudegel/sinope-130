@@ -31,11 +31,11 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from threading import Lock
-from typing import Any, Callable, Mapping, cast, override
+from typing import Any, ClassVar, cast, override
 
-import homeassistant.util.dt as dt_util
 from aiohttp import ClientError
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.sensor import SensorStateClass
@@ -115,6 +115,7 @@ from .const import (
     ATTR_WIFI_WATTAGE,
     DOMAIN,
     FULL_MODEL,
+    MANUFACTURER,
     MODE_AUTO,
     MODE_MANUAL,
     MODE_OFF,
@@ -140,7 +141,6 @@ from .const import (
     VERSION,
 )
 from .coordinator import Neviweb130Client, Neviweb130Coordinator
-from .devices import save_devices
 from .exceptions import SilentAttributeIgnoreError
 from .helpers import (
     NamingHelper,
@@ -149,9 +149,9 @@ from .helpers import (
     async_notify_critical,
     async_notify_once_or_update,
     async_safe_get_device_attributes,
+    async_update_device_energy_stats,
     create_risky_issue,
     ignore_early_update,
-    safe_number,
     translate_error,
 )
 from .schema import (
@@ -432,8 +432,9 @@ def create_physical_switch(data, entry, coordinator, device_registry):
                 config_entry_id=entry.entry_id,
                 identifiers={(DOMAIN, device_id)},
                 name=device_name,
-                manufacturer="claudegel",
-                model=str(model),
+                manufacturer=MANUFACTURER,
+                model=device_info.get("sku") or str(model),
+                model_id=str(model),
                 sw_version=get_firmware(device_info),
             )
 
@@ -494,8 +495,9 @@ def create_attribute_switch(hass, entry, data, coordinator, device_registry):
                 config_entry_id=entry.entry_id,
                 identifiers={(DOMAIN, str(device_info["id"]))},
                 name=device_name,
-                manufacturer="claudegel",
-                model=str(model),
+                manufacturer=MANUFACTURER,
+                model=device_info.get("sku") or str(model),
+                model_id=str(model),
                 sw_version=get_firmware(device_info),
             )
 
@@ -511,12 +513,12 @@ def create_attribute_switch(hass, entry, data, coordinator, device_registry):
                                 device_type="",
                                 attribute=attribute,
                                 device_id=device_id,
-                                attr_info={
-                                    "identifiers": device_entry.identifiers,
-                                    "name": device_entry.name,
-                                    "manufacturer": device_entry.manufacturer,
-                                    "model": device_entry.model,
-                                },
+                                attr_info=DeviceInfo(
+                                    identifiers=device_entry.identifiers,
+                                    name=device_entry.name,
+                                    manufacturer=device_entry.manufacturer,
+                                    model=device_entry.model,
+                                ),
                                 coordinator=coordinator,
                                 entity_description=desc,
                                 entry=entry,
@@ -534,9 +536,6 @@ async def async_setup_entry(
 ) -> None:
     """Set up the Neviweb130 switch."""
     data = hass.data[DOMAIN][entry.entry_id]
-
-    data["conf_dir"] = hass.data[DOMAIN]["conf_dir"]
-    data["device_dict"] = hass.data[DOMAIN]["device_dict"]
 
     if "neviweb130_client" not in data:
         _LOGGER.error("Neviweb130 client initialization failed.")
@@ -944,42 +943,6 @@ def format_remaining_time(time_val: int) -> str | int:
     return "off" if time_val == OFF_TIMER else time_val
 
 
-def retrieve_data(id, device_dict, data) -> int | None:
-    """Retrieve device stat data from device_dict."""
-    device_data = device_dict.get(id)
-    if device_data:
-        _LOGGER.debug("Retrieve consumption data for id=%s data=%s", id, device_data)
-        return device_data[data]  # 1 ou 2
-    else:
-        # Set defaults if device not found
-        _LOGGER.debug("Retrieve data for %s not found", id)
-        return 0 if data == 1 else None
-
-
-async def save_data(id, device_dict, data, mark, conf_dir):
-    """Save stat data for one device in the device_dict."""
-    entry = device_dict.get(id)
-    if entry is None or not isinstance(entry, list) or len(entry) < 3:
-        _LOGGER.warning(f"Invalid entry for {id}: {entry}")
-        return
-    _LOGGER.debug(f"Device {id} data before update: {entry}")
-    entry[1] = data
-    entry[2] = mark
-    await save_devices(conf_dir, device_dict)
-    _LOGGER.debug(f"Device {id} data updated: {entry}")
-
-
-async def async_add_data(conf_dir, device_dict, id, data, mark):
-    """Add new device stat data in the device_dict."""
-    if id in device_dict:
-        _LOGGER.debug("Device already exist in device_dict %s", id)
-        await save_data(id, device_dict, data, mark, conf_dir)
-        return
-    device_dict[id] = [id, data, mark]
-    await save_devices(conf_dir, device_dict)  # Persist changes
-    _LOGGER.debug("Data added for %s", id)
-
-
 class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
     """Implementation of a Neviweb switch, SP2600ZB and SP2610ZB."""
 
@@ -991,8 +954,7 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         self._attr_unit_class = "energy"
         self._attr_statistic_mean_type = StatisticMeanType.ARITHMETIC
 
-        self._conf_dir = data["conf_dir"]
-        self._device_dict = data["device_dict"]
+        self._stats_store = data.get("stats_store") or coordinator.hass.data[DOMAIN]["stats_store"]
         self._device = device_info
         self._name = name
         self._sku = sku
@@ -1001,7 +963,6 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         self._client = data["neviweb130_client"]
         self._notify = data["notify"]
         self._prefix = data["prefix"]
-        self._stat_interval = data["stat_interval"]
         self._entry = entry
         self._id = str(device_info["id"])
         self._device_model = str(device_info["signature"]["model"])
@@ -1028,13 +989,13 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         self._controlled_device: str | None = None
         self._cur_temp = None
         self._current_power_w = 0
-        self._daily_kwh_count: float = 0.0
+        initial_stats = self._stats_store.get_device(self._id)
         self._drstatus_active = "off"
         self._drstatus_onoff = "off"
         self._drstatus_optout = "off"
-        self._energy_stat_time = time.time() - 1500
-        self._hour_kwh: float = 0.0
-        self._hourly_kwh_count: float = 0.0
+        self._have_stat: bool = (
+            self._is_wall or self._is_load or self._is_wifi_load or self._is_tank_load or self._is_wifi_tank_load
+        )
         self._input_1_off_delay: str | None = None
         self._input_1_on_delay: str | None = None
         self._input_2_off_delay: str | None = None
@@ -1043,12 +1004,8 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         self._input_name_2 = "Not set"
         self._keypad = None
         self._last_change: float | None = None
-        raw_mark = retrieve_data(self._id, self._device_dict, 2)
-        self._mark: str | float | int | None = raw_mark
-        self._marker: str | float | None = None
+        self._mark: str | None = initial_stats["marker"]
         self._mode: str | None = None
-        self._month_kwh: float = 0.0
-        self._monthly_kwh_count: float = 0.0
         self._onoff = None
         self._onoff2 = None
         self._output_name_1 = "Not set"
@@ -1061,8 +1018,6 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         self._temp_alert: int | None = None
         self._timer: str | None = None
         self._timer2: str | None = None
-        self._today_kwh: float = 0.0
-        self._total_kwh_count: float = float(retrieve_data(self._id, self._device_dict, 1) or 0.0)
         self._wattage = 0
         self._water_leak_status = None
         self._water_temp = None
@@ -1071,8 +1026,9 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, self._id)},
             name=self._name,
-            manufacturer="claudegel",
-            model=self._device_model,
+            manufacturer=MANUFACTURER,
+            model=self._sku or self._device_model,
+            model_id=self._device_model,
             sw_version=self._firmware,
             hw_version=self._hard_rev,
             serial_number=self._identifier,
@@ -1121,8 +1077,7 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
                     )
             else:
                 await self.async_log_error(device_data["error"]["code"])
-            if self._is_wall:
-                await self.async_do_stat(start)
+
         else:
             if time.time() - self._snooze > SNOOZE_TIME:
                 self._active = True
@@ -1219,28 +1174,9 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         return None
 
     @property
-    def total_kwh_count(self):
-        if self._total_kwh_count is not None:
-            return self._total_kwh_count
-        return None
-
-    @property
-    def monthly_kwh_count(self):
-        if self._monthly_kwh_count is not None:
-            return self._monthly_kwh_count
-        return None
-
-    @property
-    def daily_kwh_count(self):
-        if self._daily_kwh_count is not None:
-            return self._daily_kwh_count
-        return None
-
-    @property
-    def hourly_kwh_count(self):
-        if self._hourly_kwh_count is not None:
-            return self._hourly_kwh_count
-        return None
+    def have_stat(self) -> bool:
+        """Return True if device have energy statistic from Neviweb."""
+        return self._have_stat
 
     @property
     def system_mode(self):
@@ -1345,13 +1281,6 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
             data.update(
                 {
                     "wattage_instant": self._current_power_w,
-                    "total_kwh_count": self._total_kwh_count,
-                    "monthly_kwh_count": self._monthly_kwh_count,
-                    "daily_kwh_count": self._daily_kwh_count,
-                    "hourly_kwh_count": self._hourly_kwh_count,
-                    "hourly_kwh": self._hour_kwh,
-                    "daily_kwh": self._today_kwh,
-                    "monthly_kwh": self._month_kwh,
                     "last_energy_stat_update": self._mark,
                 }
             )
@@ -1397,7 +1326,7 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
 
         lock = value["lock"]
 
-        # Déterminer si l’appareil est Wi-Fi
+        # Check if the device is Wi-Fi
         wifi = self._is_wifi_load or self._is_wifi_tank_load
 
         # Call client
@@ -1415,7 +1344,7 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
             )
             return False
 
-        # Mise à jour locale seulement si succès
+        # Update locally only on success
         self._keypad = lock
         return True
 
@@ -1478,7 +1407,7 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
     async def async_set_on_off_input_delay(self, value):
         """Set input 1 or 2 on/off delay in seconds."""
         val = value["delay"]
-        delay = [v for k, v in HA_TO_NEVIWEB_DELAY.items() if k == val][0]
+        delay = HA_TO_NEVIWEB_DELAY[val]
         await self._client.async_set_on_off_input_delay(value["id"], delay, value["onoff"], value["input_number"])
         if value["input_number"] == 1:
             match value["onoff"]:
@@ -1517,100 +1446,24 @@ class Neviweb130Switch(CoordinatorEntity, SwitchEntity):
         self._output_name_1 = out_1
         self._output_name_2 = out_2
 
-    async def async_do_stat(self, start):
-        """Get device energy statistic."""
-        if start - self._energy_stat_time > self._stat_interval and self._energy_stat_time != 0:
-            today = dt_util.utcnow().date()
-            current_month = today.month
-            device_monthly_stats = await self._client.async_get_device_monthly_stats(self._id, False)
-            # _LOGGER.debug("%s device_monthly_stats = %s", self._name, device_monthly_stats)
-            if device_monthly_stats is not None and len(device_monthly_stats) > 1:
-                n = len(device_monthly_stats)
-                monthly_kwh_count = 0.0
-                k = 0
-                while k < n:
-                    monthly_kwh_count += safe_number(device_monthly_stats[k]["period"]) / 1000
-                    k += 1
-                self._monthly_kwh_count = round(monthly_kwh_count, 3)
-                self._month_kwh = round(safe_number(device_monthly_stats[n - 1]["period"]) / 1000, 3)
-                dt_month = dt_util.parse_datetime(device_monthly_stats[n - 1]["date"])
-                if dt_month is not None:
-                    dt_month = dt_util.as_local(dt_month)
-                    _LOGGER.debug("stat month = %s", dt_month.month)
-            else:
-                self._month_kwh = 0.0
-                msg = await translate_error(self.hass, "energy_stat", param="monthly", id=self._name)
-                _LOGGER.warning(msg)
-            device_daily_stats = await self._client.async_get_device_daily_stats(self._id, False)
-            # _LOGGER.debug("%s device_daily_stats = %s", self._name, device_daily_stats)
-            if device_daily_stats is not None and len(device_daily_stats) > 1:
-                n = len(device_daily_stats)
-                daily_kwh_count = 0.0
-                k = 0
-                while k < n:
-                    dt = dt_util.parse_datetime(device_daily_stats[k]["date"])
-                    if dt and dt_util.as_utc(dt).month == current_month:
-                        daily_kwh_count += safe_number(device_daily_stats[k]["period"]) / 1000
-                    k += 1
-                self._daily_kwh_count = round(daily_kwh_count, 3)
-                self._today_kwh = round(safe_number(device_daily_stats[n - 1]["period"]) / 1000, 3)
-                dt_day = dt_util.parse_datetime(device_daily_stats[n - 1]["date"])
-                if dt_day is not None:
-                    dt_day = dt_util.as_local(dt_day)
-                    _LOGGER.debug("stat day = %s", dt_day.day)
-                else:
-                    _LOGGER.debug("stat day = unknown (invalid date from Neviweb)")
-            else:
-                self._today_kwh = 0.0
-                msg = await translate_error(self.hass, "energy_stat", param="daily", id=self._name)
-                _LOGGER.warning(msg)
-            device_hourly_stats = await self._client.async_get_device_hourly_stats(self._id, False)
-            # _LOGGER.debug("%s device_hourly_stats = %s", self._name, device_hourly_stats)
-            if device_hourly_stats is not None and len(device_hourly_stats) > 1:
-                n = len(device_hourly_stats)
-                hourly_kwh_count = 0.0
-                k = 0
-                while k < n:
-                    dt = dt_util.parse_datetime(device_hourly_stats[k]["date"])
-                    if dt and dt_util.as_utc(dt).date() == today:
-                        hourly_kwh_count += safe_number(device_hourly_stats[k]["period"]) / 1000
-                    k += 1
-                self._hourly_kwh_count = round(hourly_kwh_count, 3)
-                self._hour_kwh = round(safe_number(device_hourly_stats[n - 1]["period"]) / 1000, 3)
-                self._marker = device_hourly_stats[n - 1]["date"]
-                dt_hour = dt_util.parse_datetime(device_hourly_stats[n - 1]["date"])
-                if dt_hour is not None:
-                    dt_hour = dt_util.as_local(dt_hour)
-                    _LOGGER.debug("stat hour = %s", dt_hour.hour)
-                else:
-                    _LOGGER.debug("stat hour = unknown (invalid date from Neviweb)")
-            else:
-                self._hour_kwh = 0.0
-                msg = await translate_error(self.hass, "energy_stat", param="hourly", id=self._name)
-                _LOGGER.warning(msg)
-            if self._total_kwh_count == 0.0:
-                self._total_kwh_count = round(
-                    self._monthly_kwh_count + self._daily_kwh_count + self._hourly_kwh_count,
-                    3,
-                )
-                await async_add_data(
-                    self._conf_dir,
-                    self._device_dict,
-                    self._id,
-                    self._total_kwh_count,
-                    self._marker,
-                )
-                self._mark = self._marker
-            else:
-                if self._marker != self._mark:
-                    self._total_kwh_count += round(self._hour_kwh, 3)
-                    await save_data(self._id, self._device_dict, self._total_kwh_count, self._marker, self._conf_dir)
-                    self._mark = self._marker
-            _LOGGER.debug("Device dict updated: %s", self._device_dict)
-            self.async_write_ha_state()
-            self._energy_stat_time = time.time()
-        if self._energy_stat_time == 0:
-            self._energy_stat_time = start
+    async def async_do_stat(self) -> None:
+        """Get device energy statistic (triggered sequentially at HH:10)."""
+        if not self._have_stat:
+            return
+
+        stats = await async_update_device_energy_stats(
+            hass=self.hass,
+            stats_store=self._stats_store,
+            client=self._client,
+            device_id=self._id,
+            device_name=self._name,
+            sku=self._sku,
+            is_hc=False,
+        )
+
+        self._mark = stats["marker"]
+
+        self.async_write_ha_state()
 
     async def async_log_error(self, error_data):
         """Send error message to LOG."""
@@ -1851,7 +1704,7 @@ class Neviweb130PowerSwitch(Neviweb130Switch):
                     )
             else:
                 await self.async_log_error(device_data["error"]["code"])
-            await self.async_do_stat(start)
+
         else:
             if time.time() - self._snooze > SNOOZE_TIME:
                 self._active = True
@@ -1876,13 +1729,6 @@ class Neviweb130PowerSwitch(Neviweb130Switch):
                     "controlled_device": self._controlled_device,
                     "wattage": self._wattage,
                     "wattage_instant": self._current_power_w,
-                    "total_kwh_count": self._total_kwh_count,
-                    "monthly_kwh_count": self._monthly_kwh_count,
-                    "daily_kwh_count": self._daily_kwh_count,
-                    "hourly_kwh_count": self._hourly_kwh_count,
-                    "hourly_kwh": self._hour_kwh,
-                    "daily_kwh": self._today_kwh,
-                    "monthly_kwh": self._month_kwh,
                     "last_energy_stat_update": self._mark,
                     "keypad": self._keypad,
                     "power_timer": self._power_timer,
@@ -2004,7 +1850,7 @@ class Neviweb130WifiPowerSwitch(Neviweb130Switch):
                     )
             else:
                 await self.async_log_error(device_data["error"]["code"])
-            await self.async_do_stat(start)
+
         else:
             if time.time() - self._snooze > SNOOZE_TIME:
                 self._active = True
@@ -2035,13 +1881,6 @@ class Neviweb130WifiPowerSwitch(Neviweb130Switch):
                 "controlled_device": self._controlled_device,
                 "wattage": self._wattage,
                 "wattage_instant": self._current_power_w,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "keypad": self._keypad,
                 "power_timer": self._power_timer,
@@ -2203,7 +2042,7 @@ class Neviweb130TankPowerSwitch(Neviweb130Switch):
                     )
             else:
                 await self.async_log_error(device_data["error"]["code"])
-            await self.async_do_stat(start)
+
         else:
             if time.time() - self._snooze > SNOOZE_TIME:
                 self._active = True
@@ -2226,13 +2065,6 @@ class Neviweb130TankPowerSwitch(Neviweb130Switch):
                 "onOff": self._onoff,
                 "wattage": self._wattage,
                 "wattage_instant": self._current_power_w,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "water_leak_status": self._water_leak_status,
                 "water_temperature": self._water_temp,
@@ -2386,12 +2218,16 @@ class Neviweb130WifiTankPowerSwitch(Neviweb130Switch):
                             id=self._id,
                             sku=self._sku,
                         )
-                        await async_notify_critical(
-                            self.hass,
-                            msg,
-                            title=f"Neviweb130 integration {VERSION}",
-                            notification_id="neviweb130_error_code",
-                        )
+                        if self._notify == "notification" or self._notify == "both":
+                            await async_notify_critical(
+                                self.hass,
+                                msg,
+                                title=f"Neviweb130 integration {VERSION}",
+                                notification_id="neviweb130_error_code",
+                            )
+                        if self._notify == "logging" or self._notify == "both":
+                            _LOGGER.debug(msg)
+
                     else:
                         self._error_code = 0
                     if ATTR_DRSTATUS in device_data:
@@ -2428,7 +2264,7 @@ class Neviweb130WifiTankPowerSwitch(Neviweb130Switch):
                     )
             else:
                 await self.async_log_error(device_data["error"]["code"])
-            await self.async_do_stat(start)
+
         else:
             if time.time() - self._snooze > SNOOZE_TIME:
                 self._active = True
@@ -2451,13 +2287,6 @@ class Neviweb130WifiTankPowerSwitch(Neviweb130Switch):
                 "onOff": self._onoff,
                 "wattage": self._wattage,
                 "wattage_instant": self._current_power_w,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "water_leak_status": self._water_leak_status,
                 "water_leak_disconect_status": self._water_leak_disconnected_status,
@@ -2643,10 +2472,12 @@ class Neviweb130ControllerSwitch(Neviweb130Switch):
                         self._low_temp_status = device_data.get(ATTR_LOW_TEMP_STATUS, self._low_temp_status)
                         self._input_name_2 = device_data[ATTR_NAME_2]
                         self._output_name_2 = device_data[ATTR_OUTPUT_NAME_2]
+                        self._have_stat = False
                         if ATTR_DRSTATUS in device_data:
                             self._drstatus_active = device_data[ATTR_DRSTATUS][ATTR_DRACTIVE]
-                            self._drstatus_onOff = device_data[ATTR_DRSTATUS][ATTR_ONOFF]
+                            self._drstatus_onoff = device_data[ATTR_DRSTATUS][ATTR_ONOFF]
 
+                        self._have_stat = False
                 else:
                     _LOGGER.warning(
                         "Error in reading device %s: (%s)",
@@ -2684,10 +2515,9 @@ class Neviweb130ControllerSwitch(Neviweb130Switch):
         return self._ext_temp
 
     @property
-    def low_temp_status(self):
-        if self._low_temp_status:
-            return True
-        return False
+    def low_temp_status(self) -> bool:
+        """Return the low temperature status."""
+        return bool(self._low_temp_status)
 
     @property
     def room_humidity(self):
@@ -2723,7 +2553,7 @@ class Neviweb130ControllerSwitch(Neviweb130Switch):
                     "input2_status": self._input2_status,
                     "onOff2": self._onoff2,
                     "eco_status": self._drstatus_active,
-                    "eco_onOff": self._drstatus_onOff,
+                    "eco_onOff": self._drstatus_onoff,
                     "input1_on_delay": self._input_1_on_delay,
                     "input2_on_delay": self._input_2_on_delay,
                     "input1_off_delay": self._input_1_off_delay,
@@ -2757,7 +2587,15 @@ class Neviweb130DeviceAttributeSwitch(CoordinatorEntity[Neviweb130Coordinator], 
     _attr_has_entity_name = True
     _attr_should_poll = True
 
-    _ATTRIBUTE_METHODS = {
+    _client: Any
+    _id: str
+
+    _ATTRIBUTE_METHODS: ClassVar[
+        dict[
+            str,
+            Callable[[Neviweb130DeviceAttributeSwitch, bool], Awaitable[bool]],
+        ]
+    ] = {
         "action_close": lambda self, state: self._client.async_set_sensor_closure_action(self._id, state),
         "alert_temp": lambda self, state: self._client.async_set_switch_temp_alert(self._id, 1 if state else 0),
         "aux_heat_config": lambda self, state: self._client.async_set_aux_config(self._id, "slave" if state else "off"),
@@ -2807,13 +2645,12 @@ class Neviweb130DeviceAttributeSwitch(CoordinatorEntity[Neviweb130Coordinator], 
         self._attr_icon = entity_description.icon
         self._attr_device_class = entity_description.device_class
         self._attr_unique_id = f"{entry.entry_id}_{self._device_id}_{entity_description.key}"
+        self._attr_extra_state_attributes = {
+            "unique_id": self._attr_unique_id,
+            "device_id": self._device_id,
+        }
 
         _LOGGER.debug("device = %s", self._device)
-
-    @property
-    def unique_id(self):
-        """Return a unique ID."""
-        return self._attr_unique_id
 
     @property
     def is_zb_valve(self):
@@ -2839,11 +2676,6 @@ class Neviweb130DeviceAttributeSwitch(CoordinatorEntity[Neviweb130Coordinator], 
             return bool(device_obj.get(self._attribute))
         return False
 
-    @property
-    def extra_state_attributes(self) -> dict:
-        """Return the state attributes of the switch."""
-        return {"device_id": self._attr_unique_id}
-
     async def _set_state(self, state: bool):
         """Set attribute state true or False."""
         method = self._ATTRIBUTE_METHODS.get(self._attribute)
@@ -2859,12 +2691,11 @@ class Neviweb130DeviceAttributeSwitch(CoordinatorEntity[Neviweb130Coordinator], 
             else:
                 _LOGGER.warning("Failed to set '%s' to %s", self._attribute, state)
 
-        except (ClientError, TimeoutError, OSError, SilentAttributeIgnoreError, HomeAssistantError) as err:
+        except (ClientError, TimeoutError, OSError, SilentAttributeIgnoreError, HomeAssistantError):
             _LOGGER.exception(
-                "Error while setting '%s' to %s: %s",
+                "Error while setting '%s' to %s",
                 self._attribute,
                 state,
-                err,
             )
 
     async def async_turn_on(self, **kwargs):

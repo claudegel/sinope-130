@@ -63,7 +63,6 @@ from collections.abc import Mapping
 from threading import Lock
 from typing import Any, override
 
-import homeassistant.util.dt as dt_util
 from homeassistant.components.climate import ClimateEntity, ClimateEntityFeature
 from homeassistant.components.climate.const import (
     ATTR_TARGET_TEMP_HIGH,
@@ -206,7 +205,6 @@ from .const import (
     ATTR_TEMP_OFFSET_HEAT,
     ATTR_TIME,
     ATTR_TIME_FORMAT,
-    ATTR_TYPE,
     ATTR_VALUE,
     ATTR_WATTAGE,
     ATTR_WIFI,
@@ -215,6 +213,7 @@ from .const import (
     DOMAIN,
     EXPOSED_ATTRIBUTES,
     ICON_URL,
+    MANUFACTURER,
     MODE_AUTO_BYPASS,
     MODE_EM_HEAT,
     MODE_MANUAL,
@@ -272,19 +271,18 @@ from .const import (
     TH6_MODES_VALUES,
     VERSION,
 )
-from .devices import save_devices
 from .helpers import (
     NamingHelper,
     async_delayed_refresh,
     async_notify_critical,
     async_notify_once_or_update,
     async_safe_get_device_attributes,
+    async_update_device_energy_stats,
     file_exists,
     generate_runtime_count_attributes,
     ignore_early_update,
     init_runtime_attributes,
     runtime_attributes_dict,
-    safe_number,
     translate_error,
     update_runtime_stats,
     validate_value,
@@ -417,6 +415,13 @@ UPDATE_LITE_ATTRIBUTES = [
     ATTR_ROOM_SETPOINT,
     ATTR_ROOM_SETPOINT_MAX,
     ATTR_ROOM_SETPOINT_MIN,
+    ATTR_ROOM_TEMPERATURE,
+    ATTR_TEMP,
+]
+
+UPDATE_THEWF_ATTRIBUTES = [
+    ATTR_OUTPUT_PERCENT_DISPLAY,
+    ATTR_ROOM_SETPOINT,
     ATTR_ROOM_TEMPERATURE,
     ATTR_TEMP,
 ]
@@ -587,8 +592,6 @@ async def async_setup_entry(
     """Set up the neviweb130 thermostats."""
     data = hass.data[DOMAIN][entry.entry_id]
 
-    data["conf_dir"] = hass.data[DOMAIN]["conf_dir"]
-    data["device_dict"] = hass.data[DOMAIN]["device_dict"]
     config_prefix = data["prefix"]
 
     #    _LOGGER.debug("data climate = %s", hass.data[DOMAIN][entry.entry_id])
@@ -629,8 +632,9 @@ async def async_setup_entry(
                             config_entry_id=entry.entry_id,
                             identifiers={(DOMAIN, str(device_info["id"]))},
                             name=device_name,
-                            manufacturer="claudegel",
-                            model=str(device_info["signature"]["model"]),
+                            manufacturer=MANUFACTURER,
+                            model=device_info.get("sku") or str(device_info["signature"]["model"]),
+                            model_id=str(device_info["signature"]["model"]),
                             sw_version=device_firmware,
                         )
 
@@ -1780,7 +1784,7 @@ def neviweb_to_ha_mode(mode: str) -> HVACMode:
     return hvac
 
 
-def neviweb_to_ha_display2(display: str) -> str:
+def neviweb_to_ha_display2(display: str | None) -> str | None:
     """Convert Neviweb display2 values to Ha values."""
 
     if display is None:
@@ -1866,42 +1870,6 @@ def extract_capability(cap):
     return sorted(value)
 
 
-def retrieve_data(id, device_dict, data) -> int | None:
-    """Retrieve device stat data from device_dict."""
-    device_data = device_dict.get(id)
-    if device_data:
-        _LOGGER.debug("Retrieve consumption data for id=%s data=%s", id, device_data)
-        return device_data[data]
-    else:
-        # Set defaults if device not found
-        _LOGGER.debug("Retrieve data for %s not found", id)
-        return 0 if data == 1 else None
-
-
-async def save_data(id, device_dict, data, mark, conf_dir):
-    """Save stat data for one device in the device_dict."""
-    entry = device_dict.get(id)
-    if entry is None or not isinstance(entry, list) or len(entry) < 3:
-        _LOGGER.warning(f"Invalid entry for {id}: {entry}")
-        return
-    _LOGGER.debug(f"Device {id} data before update: {entry}")
-    entry[1] = data
-    entry[2] = mark
-    await save_devices(conf_dir, device_dict)
-    _LOGGER.debug(f"Device {id} data updated: {entry}")
-
-
-async def async_add_data(conf_dir, device_dict, id, data, mark):
-    """Add new device stat data in the device_dict."""
-    if id in device_dict:
-        _LOGGER.debug("Device already exist in device_dict %s", id)
-        await save_data(id, device_dict, data, mark, conf_dir)
-        return
-    device_dict[id] = [id, data, mark]
-    await save_devices(conf_dir, device_dict)  # Persist changes
-    _LOGGER.debug("Data added for %s", id)
-
-
 class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
     """Implementation of Neviweb TH1123ZB, TH1124ZB thermostat."""
 
@@ -1918,8 +1886,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._attr_unit_class = "energy"
         self._attr_statistic_mean_type = StatisticMeanType.ARITHMETIC
 
-        self._conf_dir = data["conf_dir"]
-        self._device_dict = data["device_dict"]
+        self._stats_store = data.get("stats_store") or coordinator.hass.data[DOMAIN]["stats_store"]
         self._device = device_info
         self._name = name
         self._location = str(location)
@@ -1928,7 +1895,6 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._family = str(family)
         self._client = data["neviweb130_client"]
         self._homekit_mode = data["homekit_mode"]
-        self._stat_interval = data["stat_interval"]
         self._notify = data["notify"]
         self._prefix = data["prefix"]
         self._ignore_miwi = data["ignore_miwi"]
@@ -1975,8 +1941,8 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._cycle_length: str | None = None
         self._cycle_length_output2_status: str | None = "off"
         self._cycle_length_output2_value: str | None = None
-        self._daily_kwh_count: float = 0.0
-        self._display2 = None
+        initial_stats = self._stats_store.get_device(self._id)
+        self._display2: str | None = None
         self._display_conf = None
         self._drsetpoint_status = "off"
         self._drsetpoint_value = 0
@@ -1988,7 +1954,6 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._drstatus_setpoint = "off"
         self._early_start = None
         self._em_heat = None
-        self._energy_stat_time = time.time() - 1500
         self._error_code = 0
         self._fan_speed = None
         self._fan_swing_cap = None
@@ -2003,11 +1968,10 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._floor_min_status = None
         self._floor_mode = None
         self._floor_sensor_type = None
+        self._have_stat: bool = True
         self._heat_cool: HVACMode | str | None = None
         self._heat_level: int | None = 0
         self._heat_lockout_temp = None
-        self._hour_kwh: float = 0.0
-        self._hourly_kwh_count: float = 0.0
         self._keypad: str | None = None
         self._language = None
         self._last_setpoint_change: float | None = None
@@ -2015,13 +1979,9 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._load2_status = None
         self._lv_aux_cycle_length: str | None = None
         self._lv_cycle_length: str | None = None
-        raw_mark = retrieve_data(self._id, self._device_dict, 2)
-        self._mark: str | float | int | None = raw_mark
-        self._marker: str | float | None = None
+        self._mark: str | None = initial_stats["marker"]
         self._max_temp: float = 30
         self._min_temp: float = 5
-        self._month_kwh: float = 0.0
-        self._monthly_kwh_count: float = 0.0
         self._occupancy = "home"
         self._occupancy_mode = "home"
         self._operation_mode = None
@@ -2038,8 +1998,6 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._temperature: float = 20.0
         self._temperature_format = "celsius"
         self._time_format = "24h"
-        self._today_kwh: float = 0.0
-        self._total_kwh_count: float = float(retrieve_data(self._id, self._device_dict, 1) or 0.0)
         self._wattage: int = 0
         self._weather_icon = None
         self._wifi_aux_cycle_length: str | None = None
@@ -2048,8 +2006,9 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, self._id)},
             name=self._name,
-            manufacturer="claudegel",
-            model=self._device_model,
+            manufacturer=MANUFACTURER,
+            model=self._sku or self._device_model,
+            model_id=self._device_model,
             sw_version=self._firmware,
             hw_version=self._hard_rev,
             serial_number=self._identifier,
@@ -2158,15 +2117,6 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
             if isinstance(occupancy, str):
                 self._occupancy_mode = occupancy
 
-            try:
-                await self.async_do_stat(start)
-            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
-                _LOGGER.error(
-                    "Error in do_stat() for %s (%s): %s",
-                    self._name,
-                    self._id,
-                    err,
-                )
             try:
                 await self.async_get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -2289,28 +2239,9 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         return self._em_heat
 
     @property
-    def total_kwh_count(self):
-        if self._total_kwh_count is not None:
-            return self._total_kwh_count
-        return None
-
-    @property
-    def monthly_kwh_count(self):
-        if self._monthly_kwh_count is not None:
-            return self._monthly_kwh_count
-        return None
-
-    @property
-    def daily_kwh_count(self):
-        if self._daily_kwh_count is not None:
-            return self._daily_kwh_count
-        return None
-
-    @property
-    def hourly_kwh_count(self):
-        if self._hourly_kwh_count is not None:
-            return self._hourly_kwh_count
-        return None
+    def have_stat(self) -> bool:
+        """Return True if device have energy statistic from Neviweb."""
+        return self._have_stat
 
     @property
     def keypad_status(self):
@@ -2477,13 +2408,6 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
                 "eco_power_absolute": self._drstatus_abs,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -2657,7 +2581,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         if self._target_temp is not None:
             temp = self._target_temp + self._drsetpoint_value
         else:
-            return
+            return None
 
         if temp < self._min_temp:
             return self._min_temp
@@ -2669,11 +2593,11 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
     def target_cool_temperature(self) -> float | None:
         """Return the cooling temperature we try to reach."""
 
-        # temp est toujours un float
+        # temp is always a float
         if self._target_cool is not None:
             temp = self._target_cool
         else:
-            return
+            return None
 
         # valeurs min/max guarantees float
         cool_min = self._cool_min if self._cool_min is not None else 15.0
@@ -2716,7 +2640,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
     def hvac_action(self) -> str | HVACAction | None:  # type: ignore[override]
         """Return current HVAC action."""
         if self._cur_temp is None or self._target_temp is None:
-            return
+            return None
         gap = self._target_temp - self._cur_temp
         if self._target_cool is not None:
             cool_gap = self._target_cool - self._cur_temp
@@ -2903,7 +2827,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
     async def async_set_second_display(self, value):
         """Set thermostat second display between outside and setpoint temperature."""
         if value["display"] == "default" and self._device_model in ("1512", "740"):
-            msg =  await translate_error(
+            msg = await translate_error(
                 self.hass,
                 "unsupported_value",
                 entity=self.entity_id,
@@ -2948,7 +2872,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
             )
             return False
 
-        # Mise à jour locale seulement si succès
+        # Update locally only on success
         self._keypad = value["lock"]
         return True
 
@@ -3322,126 +3246,45 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         await self._client.async_post_neviweb_status(self._location, value["mode"])
         self._occupancy_mode = value["mode"]
 
-    async def async_do_stat(self, start):
-        """Get device energy statistic."""
-        if start - self._energy_stat_time > self._stat_interval and self._energy_stat_time != 0:
-            today = dt_util.utcnow().date()
-            current_month = today.month
-            if not self._is_HC:
-                device_monthly_stats = await self._client.async_get_device_monthly_stats(self._id, False)
-                _LOGGER.debug("%s device_monthly_stats = %s", self._name, device_monthly_stats)
-                if device_monthly_stats is not None and len(device_monthly_stats) > 1:
-                    n = len(device_monthly_stats)
-                    monthly_kwh_count = 0.0
-                    k = 0
-                    while k < n:
-                        monthly_kwh_count += safe_number(device_monthly_stats[k]["period"]) / 1000
-                        k += 1
-                    self._monthly_kwh_count = round(monthly_kwh_count, 3)
-                    self._month_kwh = round(safe_number(device_monthly_stats[n - 1]["period"]) / 1000, 3)
-                    dt_month = dt_util.parse_datetime(device_monthly_stats[n - 1]["date"])
-                    if dt_month is not None:
-                        dt_month = dt_util.as_local(dt_month)
-                        _LOGGER.debug("stat month = %s", dt_month.month)
-                    else:
-                        _LOGGER.debug("stat month = unknown (invalid date from Neviweb)")
-                else:
-                    self._month_kwh = 0.0
-                    msg = await translate_error(self.hass, "no_stat", param="monthly", name=self._name)
-                    _LOGGER.warning(msg)
-                device_daily_stats = await self._client.async_get_device_daily_stats(self._id, False)
-                _LOGGER.debug("%s device_daily_stats = %s", self._name, device_daily_stats)
-                if device_daily_stats is not None and len(device_daily_stats) > 1:
-                    n = len(device_daily_stats)
-                    daily_kwh_count = 0.0
-                    k = 0
-                    while k < n:
-                        dt = dt_util.parse_datetime(device_daily_stats[k]["date"])
-                        if dt and dt_util.as_utc(dt).month == current_month:
-                            daily_kwh_count += safe_number(device_daily_stats[k]["period"]) / 1000
-                        k += 1
-                    self._daily_kwh_count = round(daily_kwh_count, 3)
-                    self._today_kwh = round(safe_number(device_daily_stats[n - 1]["period"]) / 1000, 3)
-                    dt_day = dt_util.parse_datetime(device_daily_stats[n - 1]["date"])
-                    if dt_day is not None:
-                        dt_day = dt_util.as_local(dt_day)
-                        _LOGGER.debug("stat day = %s", dt_day.day)
-                    else:
-                        _LOGGER.debug("stat day = unknown (invalid date from Neviweb)")
-                else:
-                    self._today_kwh = 0.0
-                    msg = await translate_error(self.hass, "no_stat", param="daily", name=self._name)
-                    _LOGGER.warning(msg)
-                device_hourly_stats = await self._client.async_get_device_hourly_stats(self._id, False)
-                _LOGGER.debug(
-                    "%s device hourly stat (SKU: %s): %s, size = %s",
-                    self._name,
-                    self._sku,
-                    device_hourly_stats,
-                    len(device_hourly_stats),
-                )
-                if device_hourly_stats is not None and len(device_hourly_stats) > 1:
-                    n = len(device_hourly_stats)
-                    hourly_kwh_count = 0.0
-                    k = 0
-                    while k < n:
-                        dt = dt_util.parse_datetime(device_hourly_stats[k]["date"])
-                        if dt and dt_util.as_utc(dt).date() == today:
-                            hourly_kwh_count += safe_number(device_hourly_stats[k]["period"]) / 1000
-                        k += 1
-                    self._hourly_kwh_count = round(hourly_kwh_count, 3)
-                    self._hour_kwh = round(safe_number(device_hourly_stats[n - 1]["period"]) / 1000, 3)
-                    self._marker = device_hourly_stats[n - 1]["date"]
-                    dt_hour = dt_util.parse_datetime(device_hourly_stats[n - 1]["date"])
-                    if dt_hour is not None:
-                        dt_hour = dt_util.as_local(dt_hour)
-                        _LOGGER.debug("stat hour = %s", dt_hour.hour)
-                    else:
-                        _LOGGER.debug("stat hour = unknown (invalid date from Neviweb)")
-                else:
-                    self._hour_kwh = 0.0
-                    msg = await translate_error(self.hass, "no_stat", param="hourly", name=self._name)
-                    _LOGGER.warning(msg)
-                if self._total_kwh_count == 0.0:
-                    self._total_kwh_count = round(
-                        self._monthly_kwh_count + self._daily_kwh_count + self._hourly_kwh_count,
-                        3,
-                    )
-                    await async_add_data(
-                        self._conf_dir, self._device_dict, self._id, self._total_kwh_count, self._marker
-                    )
-                    self._mark = self._marker
-                else:
-                    if self._marker != self._mark:
-                        self._total_kwh_count += round(self._hour_kwh, 3)
-                        await save_data(
-                            self._id, self._device_dict, self._total_kwh_count, self._marker, self._conf_dir
-                        )
-                        self._mark = self._marker
-                _LOGGER.debug("Device dict updated: %s", self._device_dict)
-                self._energy_stat_time = time.time()
+    def _set_have_stat(self, value: bool) -> None:
+        """Enable or disable stats dynamically and sync with stats_scheduler."""
+        if self._have_stat == value:
+            return
+        self._have_stat = value
+        scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
+        if scheduler:
+            if value:
+                scheduler.register_entity(self)
             else:
-                device_hourly_stats = await self._client.async_get_device_hourly_stats(self._id, True)
-                _LOGGER.debug(
-                    "%s device hourly stats (SKU: %s): %s, size = %s",
-                    self._name,
-                    self._sku,
-                    device_hourly_stats,
-                    len(device_hourly_stats),
-                )
-                # HC devices currently only support hourly stats; daily/monthly not available yet
-                stats_map = {
-                    "hourly": device_hourly_stats,
-                    # "daily": device_daily_stats,
-                    # "monthly": device_monthly_stats,
-                }
-                # Get the hourly stats
-                for prefix in RUNTIME_PREFIXES:
-                    if prefix in stats_map:
-                        update_runtime_stats(self, stats_map[prefix], TH6_MODES_VALUES, prefix)
+                scheduler.unregister_entity(self)
 
-        if self._energy_stat_time == 0:
-            self._energy_stat_time = start
+    async def async_do_stat(self) -> None:
+        """Get device energy statistic (triggered sequentially at HH:10)."""
+        if not self._have_stat:
+            return
+
+        def _handle_hc_runtime(hourly_raw: dict[str, Any]) -> None:
+            stats_map = {"hourly": hourly_raw}
+
+            for prefix in RUNTIME_PREFIXES:
+                if prefix in stats_map:
+                    update_runtime_stats(self, stats_map[prefix], TH6_MODES_VALUES, prefix)
+
+        stats = await async_update_device_energy_stats(
+            hass=self.hass,
+            stats_store=self._stats_store,
+            client=self._client,
+            device_id=self._id,
+            device_name=self._name,
+            sku=self._sku,
+            is_hc=self._is_HC,
+            runtime_callback=_handle_hc_runtime,
+        )
+
+        if not self._is_HC:
+            self._mark = stats["marker"]
+
+        self.async_write_ha_state()
 
     async def async_get_sensor_error_code(self):
         """Get device sensor error code."""
@@ -3775,15 +3618,6 @@ class Neviweb130G2Thermostat(Neviweb130Thermostat):
             if isinstance(occupancy, str):
                 self._occupancy_mode = occupancy
             try:
-                await self.async_do_stat(start)
-            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
-                _LOGGER.error(
-                    "Error in do_stat() for %s (%s): %s",
-                    self._name,
-                    self._id,
-                    err,
-                )
-            try:
                 await self.async_get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
                 _LOGGER.error(
@@ -3858,13 +3692,6 @@ class Neviweb130G2Thermostat(Neviweb130Thermostat):
                 "eco_setpoint_delta": self._drsetpoint_value,
                 "cold_load_pickup": validate_value(self._cold_load_pickup),
                 "heat_lockout_temp": validate_value(self._heat_lockout_temp),
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -4021,15 +3848,7 @@ class Neviweb130FloorThermostat(Neviweb130Thermostat):
 
             if isinstance(occupancy, str):
                 self._occupancy_mode = occupancy
-            try:
-                await self.async_do_stat(start)
-            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
-                _LOGGER.error(
-                    "Error in do_stat() for %s (%s): %s",
-                    self._name,
-                    self._id,
-                    err,
-                )
+
             try:
                 await self.async_get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -4124,13 +3943,6 @@ class Neviweb130FloorThermostat(Neviweb130Thermostat):
                 "eco_power_absolute": self._drstatus_abs,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -4295,15 +4107,7 @@ class Neviweb130LowThermostat(Neviweb130Thermostat):
 
             if isinstance(occupancy, str):
                 self._occupancy_mode = occupancy
-            try:
-                await self.async_do_stat(start)
-            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
-                _LOGGER.error(
-                    "Error in do_stat() for %s (%s): %s",
-                    self._name,
-                    self._id,
-                    err,
-                )
+
             try:
                 await self.async_get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -4394,13 +4198,6 @@ class Neviweb130LowThermostat(Neviweb130Thermostat):
                 "eco_power_absolute": self._drstatus_abs,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -4521,15 +4318,7 @@ class Neviweb130DoubleThermostat(Neviweb130Thermostat):
 
             if isinstance(occupancy, str):
                 self._occupancy_mode = occupancy
-            try:
-                await self.async_do_stat(start)
-            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
-                _LOGGER.error(
-                    "Error in do_stat() for %s (%s): %s",
-                    self._name,
-                    self._id,
-                    err,
-                )
+
             try:
                 await self.async_get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -4603,13 +4392,6 @@ class Neviweb130DoubleThermostat(Neviweb130Thermostat):
                 "eco_power_absolute": self._drstatus_abs,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -4756,15 +4538,7 @@ class Neviweb130WifiThermostat(Neviweb130Thermostat):
 
             if isinstance(occupancy, str):
                 self._occupancy_mode = occupancy
-            try:
-                await self.async_do_stat(start)
-            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
-                _LOGGER.error(
-                    "Error in do_stat() for %s (%s): %s",
-                    self._name,
-                    self._id,
-                    err,
-                )
+
             try:
                 await self.async_get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -4846,13 +4620,6 @@ class Neviweb130WifiThermostat(Neviweb130Thermostat):
                 "eco_onOff": self._drstatus_onOff,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -4870,7 +4637,8 @@ class Neviweb130WifiThermostat(Neviweb130Thermostat):
 
 
 class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
-    """Implementation of Neviweb TH1133WF, TH1133CR, TH1134WF, TH1134CR and THEWF01 thermostats."""
+    """Implementation of Neviweb TH1133WF, TH1133CR, TH1134WF, TH1134CR and THEWF01 thermostats.
+    Device THEWF01 is a basic thermostat with limited attributes."""
 
     _attr_precision = 1.0
     _attr_target_temperature_step = 1.0
@@ -4886,27 +4654,39 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
         self._temp_display_status = None
         self._interlock_id = None
         self._interlock_partner = None
+        self._have_stat = self._device_model != "343"  # no statistics known for THEWF01
 
     @override
     async def async_update(self) -> None:
         if self._active:
-            LITE_ATTRIBUTES = [
-                ATTR_ROOM_TEMP_DISPLAY,
-                ATTR_CYCLE_LENGTH,
-                ATTR_OUTPUT1,
-                ATTR_WIFI,
-                ATTR_WIFI_KEYPAD,
-                ATTR_SETPOINT_MODE,
-                ATTR_OCCUPANCY,
-                ATTR_BACKLIGHT_AUTO_DIM,
-                ATTR_EARLY_START,
-                ATTR_ROOM_SETPOINT_AWAY,
-                ATTR_INTERLOCK_PARTNER,
-                ATTR_INTERLOCK_ID,
-            ]
+            if self._device_model == "343":
+                LITE_ATTRIBUTES = [
+                    ATTR_BACKLIGHT_AUTO_DIM,
+                    ATTR_ROOM_TEMP_DISPLAY,
+                    ATTR_SETPOINT_MODE,
+                    ATTR_WIFI,
+                    ATTR_WIFI_KEYPAD,
+                ]
+                attributes = UPDATE_THEWF_ATTRIBUTES + LITE_ATTRIBUTES
+            else:
+                LITE_ATTRIBUTES = [
+                    ATTR_BACKLIGHT_AUTO_DIM,
+                    ATTR_CYCLE_LENGTH,
+                    ATTR_EARLY_START,
+                    ATTR_INTERLOCK_ID,
+                    ATTR_INTERLOCK_PARTNER,
+                    ATTR_OCCUPANCY,
+                    ATTR_OUTPUT1,
+                    ATTR_ROOM_SETPOINT_AWAY,
+                    ATTR_ROOM_TEMP_DISPLAY,
+                    ATTR_SETPOINT_MODE,
+                    ATTR_WIFI,
+                    ATTR_WIFI_KEYPAD,
+                ]
+                attributes = UPDATE_LITE_ATTRIBUTES + LITE_ATTRIBUTES
+
             """Get the latest data from Neviweb and update the state."""
             start = time.time()
-            attributes = UPDATE_LITE_ATTRIBUTES + LITE_ATTRIBUTES
             _LOGGER.debug("Updated attributes for %s (firmware: %s): %s", self._name, self._firmware, attributes)
             device_data: dict[str, Any]
             if self.safe_mode:
@@ -4941,48 +4721,53 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
                     target = float(device_data[ATTR_ROOM_SETPOINT])
                     if not ignore_early_update(self._name, self._last_setpoint_change, ATTR_ROOM_SETPOINT, target):
                         self._target_temp = target
-                    self._min_temp = device_data[ATTR_ROOM_SETPOINT_MIN]
-                    self._max_temp = device_data[ATTR_ROOM_SETPOINT_MAX]
                     self._temperature_format = device_data[ATTR_TEMP]
-                    if ATTR_DRSETPOINT in device_data:
-                        self._drsetpoint_status = device_data[ATTR_DRSETPOINT]["status"]
-                        self._drsetpoint_value = (
-                            device_data[ATTR_DRSETPOINT]["value"]
-                            if device_data[ATTR_DRSETPOINT]["value"] is not None
-                            else 0
-                        )
-                    if ATTR_DRSTATUS in device_data:
-                        self._drstatus_active = device_data[ATTR_DRSTATUS]["drActive"]
-                        self._drstatus_optout = device_data[ATTR_DRSTATUS]["optOut"]
-                        self._drstatus_setpoint = device_data[ATTR_DRSTATUS]["setpoint"]
-                        self._drstatus_abs = device_data[ATTR_DRSTATUS]["powerAbsolute"]
-                        self._drstatus_rel = device_data[ATTR_DRSTATUS]["powerRelative"]
-                        self._drstatus_onOff = device_data[ATTR_DRSTATUS]["onOff"]
                     percent = device_data.get(ATTR_OUTPUT_PERCENT_DISPLAY, {}).get("percent")
                     if not ignore_early_update(
                         self._name, self._last_setpoint_change, ATTR_OUTPUT_PERCENT_DISPLAY, percent
                     ):
                         # Accept heat_level received (delay passed)
                         self._heat_level = percent
-                    self._heat_source_type = device_data[ATTR_OUTPUT_PERCENT_DISPLAY]["sourceType"]
+                    output_percent = device_data.get(ATTR_OUTPUT_PERCENT_DISPLAY, {})
+                    if output_percent is not None:
+                        self._heat_source_type = output_percent.get("sourceType", self._heat_source_type)
                     self._operation_mode = device_data[ATTR_SETPOINT_MODE]
-                    self._occupancy = device_data[ATTR_OCCUPANCY]
                     wifi_keypad = device_data.get(ATTR_WIFI_KEYPAD)
                     if wifi_keypad is not None:
                         self._keypad = lock_to_ha(wifi_keypad)
                     self._rssi = device_data.get(ATTR_WIFI, self._rssi)
                     self._backlight = backlight_to_ha(device_data[ATTR_BACKLIGHT_AUTO_DIM])
-                    self._early_start = device_data[ATTR_EARLY_START]
-                    self._target_temp_away = device_data[ATTR_ROOM_SETPOINT_AWAY]
-                    self._load1 = device_data[ATTR_OUTPUT1]
-                    cycle_length = device_data.get(ATTR_CYCLE_LENGTH)
-                    if cycle_length is not None:
-                        self._wifi_cycle_length = neviweb_to_ha(cycle_length)
                     room_display = device_data.get(ATTR_ROOM_TEMP_DISPLAY, {})
                     self._temp_display_value = room_display.get("value", self._temp_display_value)
                     self._temp_display_status = room_display.get("status", self._temp_display_status)
-                    self._interlock_id = device_data.get(ATTR_INTERLOCK_ID, self._interlock_id)
-                    self._interlock_partner = device_data.get(ATTR_INTERLOCK_PARTNER, self._interlock_partner)
+
+                    if self._device_model != "343":
+                        self._min_temp = device_data.get(ATTR_ROOM_SETPOINT_MIN, self._min_temp)
+                        self._max_temp = device_data.get(ATTR_ROOM_SETPOINT_MAX, self._max_temp)
+                        if ATTR_DRSETPOINT in device_data:
+                            self._drsetpoint_status = device_data[ATTR_DRSETPOINT]["status"]
+                            self._drsetpoint_value = (
+                                device_data[ATTR_DRSETPOINT]["value"]
+                                if device_data[ATTR_DRSETPOINT]["value"] is not None
+                                else 0
+                            )
+                        if ATTR_DRSTATUS in device_data:
+                            self._drstatus_active = device_data[ATTR_DRSTATUS]["drActive"]
+                            self._drstatus_optout = device_data[ATTR_DRSTATUS]["optOut"]
+                            self._drstatus_setpoint = device_data[ATTR_DRSTATUS]["setpoint"]
+                            self._drstatus_abs = device_data[ATTR_DRSTATUS]["powerAbsolute"]
+                            self._drstatus_rel = device_data[ATTR_DRSTATUS]["powerRelative"]
+                            self._drstatus_onOff = device_data[ATTR_DRSTATUS]["onOff"]
+                        self._occupancy = device_data.get(ATTR_OCCUPANCY, self._occupancy)
+                        self._early_start = device_data.get(ATTR_EARLY_START, self._early_start)
+                        self._target_temp_away = device_data.get(ATTR_ROOM_SETPOINT_AWAY, self._target_temp_away)
+                        self._load1 = device_data.get(ATTR_OUTPUT1, self._load1)
+                        cycle_length = device_data.get(ATTR_CYCLE_LENGTH)
+                        if cycle_length is not None:
+                            self._wifi_cycle_length = neviweb_to_ha(cycle_length)
+                        self._interlock_id = device_data.get(ATTR_INTERLOCK_ID, self._interlock_id)
+                        self._interlock_partner = device_data.get(ATTR_INTERLOCK_PARTNER, self._interlock_partner)
+                        self._set_have_stat(bool(self._load1 and self._load1 > 0))
 
                 elif device_data["errorCode"] == "ReadTimeout":
                     _LOGGER.warning(
@@ -5002,15 +4787,7 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
 
             if isinstance(occupancy, str):
                 self._occupancy_mode = occupancy
-            try:
-                await self.async_do_stat(start)
-            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
-                _LOGGER.error(
-                    "Error in do_stat() for %s (%s): %s",
-                    self._name,
-                    self._id,
-                    err,
-                )
+
             try:
                 await self.async_get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -5027,6 +4804,7 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
                     self._id,
                     err,
                 )
+
             try:
                 await self.async_get_weather()
             except (KeyError, TypeError, ValueError, AttributeError) as err:
@@ -5043,6 +4821,7 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
                     self._id,
                     err,
                 )
+
         else:
             if time.time() - self._snooze > SNOOZE_TIME:
                 self._active = True
@@ -5067,46 +4846,48 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
         data = {}
         data.update(
             {
-                "occupancy": self._occupancy,
                 "neviweb_occupancy_mode": self._occupancy_mode,
                 "temp_display_value": self._temp_display_value,
                 "temp_display_status": self._temp_display_status,
                 "temp_display_error": self._room_temp_error,
-                "source_type": self._heat_source_type,
-                "early_start": self._early_start,
-                "setpoint_away": self._target_temp_away,
-                "load_watt_1": self._load1,
-                "cycle_length": self._wifi_cycle_length,
                 "error_code": self._error_code,
                 "heat_level": self._heat_level,
                 "pi_heating_demand": self._heat_level,
+                "source_type": self._heat_source_type,
                 "icon_type": self.icon_type,
                 "keypad": self._keypad,
                 "backlight": self._backlight,
                 "temperature_format": self._temperature_format,
-                "setpoint_max": self._max_temp,
-                "setpoint_min": self._min_temp,
-                "eco_status": self._drstatus_active,
-                "eco_optOut": self._drstatus_optout,
-                "eco_setpoint": self._drstatus_setpoint,
-                "eco_power_relative": self._drstatus_rel,
-                "eco_power_absolute": self._drstatus_abs,
-                "eco_onOff": self._drstatus_onOff,
-                "eco_setpoint_status": self._drsetpoint_status,
-                "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
-                "last_energy_stat_update": self._mark,
-                "interlock_id": self._interlock_id,
-                "interlock_partner": self._interlock_partner,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
                 "rssi": self._rssi,
+            }
+        )
+        if self._device_model != "343":
+            data.update(
+                {
+                    "occupancy": self._occupancy,
+                    "early_start": self._early_start,
+                    "setpoint_away": self._target_temp_away,
+                    "load_watt_1": self._load1,
+                    "cycle_length": self._wifi_cycle_length,
+                    "setpoint_max": self._max_temp,
+                    "setpoint_min": self._min_temp,
+                    "eco_status": self._drstatus_active,
+                    "eco_optOut": self._drstatus_optout,
+                    "eco_setpoint": self._drstatus_setpoint,
+                    "eco_power_relative": self._drstatus_rel,
+                    "eco_power_absolute": self._drstatus_abs,
+                    "eco_onOff": self._drstatus_onOff,
+                    "eco_setpoint_status": self._drsetpoint_status,
+                    "eco_setpoint_delta": self._drsetpoint_value,
+                    "last_energy_stat_update": self._mark,
+                    "interlock_id": self._interlock_id,
+                    "interlock_partner": self._interlock_partner,
+                }
+            )
+        data.update(
+            {
                 "sku": self._sku,
                 "device_model": self._device_model,
                 "device_model_cfg": self._device_model_cfg,
@@ -5227,6 +5008,7 @@ class Neviweb130ColorWifiThermostat(Neviweb130Thermostat):
                     room_display = device_data.get(ATTR_ROOM_TEMP_DISPLAY, {})
                     self._temp_display_value = room_display.get("value", self._temp_display_value)
                     self._temp_display_status = room_display.get("status", self._temp_display_status)
+                    self._set_have_stat(bool(self._load1 and self._load1 > 0))
 
                 elif device_data["errorCode"] == "ReadTimeout":
                     _LOGGER.warning(
@@ -5242,15 +5024,7 @@ class Neviweb130ColorWifiThermostat(Neviweb130Thermostat):
 
             if isinstance(occupancy, str):
                 self._occupancy_mode = occupancy
-            try:
-                await self.async_do_stat(start)
-            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
-                _LOGGER.error(
-                    "Error in do_stat() for %s (%s): %s",
-                    self._name,
-                    self._id,
-                    err,
-                )
+
             try:
                 await self.async_get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -5330,13 +5104,6 @@ class Neviweb130ColorWifiThermostat(Neviweb130Thermostat):
                 "eco_onOff": self._drstatus_onOff,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -5499,6 +5266,7 @@ class Neviweb130LowWifiThermostat(Neviweb130Thermostat):
                     self._load2 = device_data[ATTR_FLOOR_OUTPUT2]
                     self._pump_duration_value = device_data.get(ATTR_PUMP_PROTEC_DURATION, self._pump_duration_value)
                     self._em_heat = device_data.get(ATTR_FLOOR_AUX, self._em_heat)
+                    self._set_have_stat(bool(self._load1 and self._load1 > 0))
 
                 elif device_data["errorCode"] == "ReadTimeout":
                     _LOGGER.warning(
@@ -5518,15 +5286,7 @@ class Neviweb130LowWifiThermostat(Neviweb130Thermostat):
 
             if isinstance(occupancy, str):
                 self._occupancy_mode = occupancy
-            try:
-                await self.async_do_stat(start)
-            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
-                _LOGGER.error(
-                    "Error in do_stat() for %s (%s): %s",
-                    self._name,
-                    self._id,
-                    err,
-                )
+
             try:
                 await self.async_get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -5623,13 +5383,6 @@ class Neviweb130LowWifiThermostat(Neviweb130Thermostat):
                 "eco_power_absolute": self._drstatus_abs,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -5784,6 +5537,7 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
                     room_display = device_data.get(ATTR_ROOM_TEMP_DISPLAY, {})
                     self._temp_display_value = room_display.get("value", self._temp_display_value)
                     self._temp_display_status = room_display.get("status", self._temp_display_status)
+                    self._have_stat = self._sku not in ("FLP55", "PS120_240WF")
 
                 elif device_data["errorCode"] == "ReadTimeout":
                     _LOGGER.warning(
@@ -5803,16 +5557,7 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
 
             if isinstance(occupancy, str):
                 self._occupancy_mode = occupancy
-            if self._sku != "FLP55" and self._sku != "PS120_240WF":
-                try:
-                    await self.async_do_stat(start)
-                except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
-                    _LOGGER.error(
-                        "Error in do_stat() for %s (%s): %s",
-                        self._name,
-                        self._id,
-                        err,
-                    )
+
             try:
                 await self.async_get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -5922,13 +5667,6 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
                 "eco_power_absolute": self._drstatus_abs,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -6116,15 +5854,7 @@ class Neviweb130HcThermostat(Neviweb130Thermostat):
 
             if isinstance(occupancy, str):
                 self._occupancy_mode = occupancy
-            try:
-                await self.async_do_stat(start)
-            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
-                _LOGGER.error(
-                    "Error in do_stat() for %s (%s): %s",
-                    self._name,
-                    self._id,
-                    err,
-                )
+
             try:
                 await self.async_get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -6223,13 +5953,6 @@ class Neviweb130HcThermostat(Neviweb130Thermostat):
                 "eco_power_absolute": self._drstatus_abs,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -6259,6 +5982,7 @@ class Neviweb130HPThermostat(Neviweb130Thermostat):
         self._fan_cap = None
         self._model = None
         self._sound_cap = None
+        self._have_stat: bool = False
 
     @override
     async def async_update(self) -> None:
@@ -6505,7 +6229,10 @@ class Neviweb130HPThermostat(Neviweb130Thermostat):
     def native_target_temperature(self) -> float | None:
         """Return the temperature we try to reach less Eco Sinope dr_setpoint delta."""
         if self._target_temp is None:
-            return
+            return None
+
+        if self._target_temp is None:
+            return None
 
         # Default temp
         temp = self._target_temp
@@ -6748,6 +6475,7 @@ class Neviweb130WifiHPThermostat(Neviweb130Thermostat):
         self._room_temp_error = None
         self._sound_cap = None
         self._temp_display_status = None
+        self._have_stat: bool = False
 
     @override
     async def async_update(self) -> None:
@@ -7692,15 +7420,7 @@ class Neviweb130HeatCoolThermostat(Neviweb130Thermostat):
 
             if isinstance(occupancy, str):
                 self._occupancy_mode = occupancy
-            try:
-                await self.async_do_stat(start)
-            except (KeyError, TypeError, ValueError, ZeroDivisionError) as err:
-                _LOGGER.error(
-                    "Error in do_stat() for %s (%s): %s",
-                    self._name,
-                    self._id,
-                    err,
-                )
+
             try:
                 await self.async_get_sensor_error_code()
             except (KeyError, TypeError, ValueError) as err:
@@ -7900,7 +7620,7 @@ class Neviweb130HeatCoolThermostat(Neviweb130Thermostat):
     @override
     def native_target_temperature(self) -> float | None:
         """Return the temperature we try to reach less Eco Sinope dr_setpoint delta."""
-        
+
         if self.hvac_mode == HVACMode.COOL and self._target_cool is not None:
             return self._target_cool
         else:
@@ -7908,7 +7628,7 @@ class Neviweb130HeatCoolThermostat(Neviweb130Thermostat):
                 return self._target_temp + self._drsetpoint_value
 
         # In HEAT_COOL or AUTO mode, this should be None
-        return
+        return None
 
     @property
     @override
@@ -8075,7 +7795,7 @@ class Neviweb130HeatCoolThermostat(Neviweb130Thermostat):
 
         if temperature_low is not None:
             temperature_low = max(temperature_low, self._min_temp)
-            if self.hvac_mode == HVACMode.HEAT_COOL:
+            if self.hvac_mode == HVACMode.HEAT_COOL and self._target_cool is not None:
                 temperature_low = min(temperature_low, self._target_cool - self._heatcool_setpoint_delta)
             else:
                 temperature_low = min(temperature_low, self._max_temp)
@@ -8089,7 +7809,7 @@ class Neviweb130HeatCoolThermostat(Neviweb130Thermostat):
 
         if temperature_high is not None:
             temperature_high = min(temperature_high, self._cool_max)
-            if self.hvac_mode == HVACMode.HEAT_COOL:
+            if self.hvac_mode == HVACMode.HEAT_COOL and self._target_temp is not None:
                 temperature_high = max(temperature_high, self._target_temp + self._heatcool_setpoint_delta)
             else:
                 temperature_high = max(temperature_high, self._cool_min)

@@ -5,8 +5,9 @@ Support for Neviweb attributes buttons for devices connected via GT130 and Wi-Fi
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import ClassVar, Final
 
 from homeassistant.components.button import ButtonDeviceClass, ButtonEntity, ButtonEntityDescription
 from homeassistant.config_entries import ConfigEntry
@@ -17,7 +18,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, FULL_MODEL, MODEL_ATTRIBUTES
+from .const import DOMAIN, FULL_MODEL, MANUFACTURER, MODEL_ATTRIBUTES
 from .coordinator import Neviweb130Coordinator
 from .helpers import NamingHelper
 
@@ -86,9 +87,10 @@ def create_attribute_buttons(hass, entry, data, coordinator, device_registry):
             device_entry = device_registry.async_get_or_create(
                 config_entry_id=entry.entry_id,
                 identifiers={(DOMAIN, device_id)},
-                manufacturer="claudegel",
+                manufacturer=MANUFACTURER,
                 name=device_name,
-                model=str(model),
+                model=device_info.get("sku") or str(model),
+                model_id=str(model),
                 sw_version="{major}.{middle}.{minor}".format(**device_info["signature"]["softVersion"]),
             )
 
@@ -103,12 +105,12 @@ def create_attribute_buttons(hass, entry, data, coordinator, device_registry):
                                 device_name=device_name,
                                 attribute=attribute,
                                 device_id=device_id,
-                                attr_info={
-                                    "identifiers": device_entry.identifiers,
-                                    "name": device_entry.name,
-                                    "manufacturer": device_entry.manufacturer,
-                                    "model": device_entry.model,
-                                },
+                                attr_info=DeviceInfo(
+                                    identifiers=device_entry.identifiers,
+                                    name=device_entry.name,
+                                    manufacturer=device_entry.manufacturer,
+                                    model=device_entry.model,
+                                ),
                                 coordinator=coordinator,
                                 entity_description=desc,
                                 entry=entry,
@@ -145,7 +147,12 @@ class Neviweb130DeviceAttributeButton(CoordinatorEntity[Neviweb130Coordinator], 
     _attr_has_entity_name = True
     _attr_should_poll = True
 
-    _ATTRIBUTE_METHODS: dict[str, Any] = {
+    _ATTRIBUTE_METHODS: ClassVar[
+        dict[
+            str,
+            Callable[[Neviweb130DeviceAttributeButton], Awaitable[bool]],
+        ]
+    ] = {
         # "fan_filter_remain": lambda self: self._client.async_set_fan_filter_reminder(self._id),
         # ...
     }
@@ -172,21 +179,15 @@ class Neviweb130DeviceAttributeButton(CoordinatorEntity[Neviweb130Coordinator], 
         self._device_id = device_id
         self._attribute = attribute
         self._attr_unique_id = f"{entry.entry_id}_{self._device_id}_{entity_description.key}"
+        self._attr_extra_state_attributes = {
+            "unique_id": self._attr_unique_id,
+            "device_id": self._device_id,
+        }
         self._attr_device_info = attr_info
         self._attr_icon = entity_description.icon
         self._attr_translation_key = entity_description.translation_key
         self._attr_device_class = entity_description.device_class
         self._attr_entity_category = entity_description.entity_category
-
-    @property
-    def unique_id(self):
-        """Return a unique ID of the button."""
-        return self._attr_unique_id
-
-    @property
-    def extra_state_attributes(self):
-        """Return the state attributes of the button."""
-        return {"device_id": self._attr_unique_id}
 
     async def async_press(self) -> None:
         """Handle the button press and confirm success."""

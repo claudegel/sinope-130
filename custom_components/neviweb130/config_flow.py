@@ -29,8 +29,8 @@ from .const import (
     CONF_PREFIX,
     CONF_REQUEST_LIMIT,
     CONF_SAFE_MODE,
-    CONF_STAT_INTERVAL,
     CONF_UPDATE_INTERVAL,
+    CONF_UPDATER,
     DEFAULT_REQUEST_LIMIT,
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
@@ -50,12 +50,10 @@ from .schema import (
     IGNORE_MIWI,
     NOTIFY,
     PREFIX,
+    SCAN_INTERVAL_SCHEMA,
 )
 from .schema import SAFE_MODE as DEFAULT_SAFE_MODE
-from .schema import (
-    SCAN_INTERVAL_SCHEMA,
-    STAT_INTERVAL,
-)
+from .schema import UPDATER as DEFAULT_UPDATER
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -75,9 +73,9 @@ FLOW_SCHEMA = vol.Schema(
         ),
         vol.Optional(CONF_HOMEKIT_MODE, default=HOMEKIT_MODE): cv.boolean,
         vol.Optional(CONF_IGNORE_MIWI, default=IGNORE_MIWI): cv.boolean,
-        vol.Optional(CONF_STAT_INTERVAL, default=STAT_INTERVAL): vol.All(vol.Coerce(int), vol.Range(min=300, max=1800)),
         vol.Optional(CONF_NOTIFY, default=NOTIFY): vol.In(["nothing", "logging", "notification", "both"]),
         vol.Optional(CONF_SAFE_MODE, default="-"): cv.string,
+        vol.Optional(CONF_UPDATER, default=DEFAULT_UPDATER): vol.In(["neviweb130", "marketplace"]),
     }
 )
 
@@ -132,9 +130,9 @@ async def async_validate_input(data: dict[str, Any]) -> dict[str, Any]:
     homekit = data.get(CONF_HOMEKIT_MODE)
     ignore = data.get(CONF_IGNORE_MIWI)
     scan = data.get(CONF_SCAN_INTERVAL)
-    stat = data.get(CONF_STAT_INTERVAL)
     notif = data.get(CONF_NOTIFY)
     safe = data.get(CONF_SAFE_MODE)
+    updater = data.get(CONF_UPDATER)
 
     await async_validate_email(user)
 
@@ -144,9 +142,9 @@ async def async_validate_input(data: dict[str, Any]) -> dict[str, Any]:
     except CannotConnect as exc:
         _LOGGER.debug("Error in Neviweb test connection, check email and password...")
         raise CannotConnect(str(exc)) from exc
-    except PyNeviweb130Error as exc:
+    except PyNeviweb130Error:
         _LOGGER.debug("Network error during Neviweb test connection")
-        raise exc
+        raise
 
     return {
         CONF_PREFIX: prefi,
@@ -158,9 +156,9 @@ async def async_validate_input(data: dict[str, Any]) -> dict[str, Any]:
         CONF_HOMEKIT_MODE: homekit,
         CONF_IGNORE_MIWI: ignore,
         CONF_SCAN_INTERVAL: scan,
-        CONF_STAT_INTERVAL: stat,
         CONF_NOTIFY: notif,
         CONF_SAFE_MODE: safe,
+        CONF_UPDATER: updater,
     }
 
 
@@ -185,10 +183,10 @@ class Neviweb130ConfigFlow(ConfigFlow, domain=DOMAIN):
         self.scan_interval = 480
         self.homekit_mode = False
         self.ignore_miwi = False
-        self.stat_interval = 1800
         self.notify = "both"
         self.prefix = ""
-        self.safe_mode = "-"
+        self.safe_mode = DEFAULT_SAFE_MODE
+        self.updater = DEFAULT_UPDATER
         self._cookies = None
         self._timeout = 30
 
@@ -227,9 +225,9 @@ class Neviweb130ConfigFlow(ConfigFlow, domain=DOMAIN):
                 user_input[CONF_HOMEKIT_MODE] = info[CONF_HOMEKIT_MODE]
                 user_input[CONF_IGNORE_MIWI] = info[CONF_IGNORE_MIWI]
                 user_input[CONF_SCAN_INTERVAL] = info[CONF_SCAN_INTERVAL]
-                user_input[CONF_STAT_INTERVAL] = info[CONF_STAT_INTERVAL]
                 user_input[CONF_NOTIFY] = info[CONF_NOTIFY]
                 user_input[CONF_SAFE_MODE] = info[CONF_SAFE_MODE]
+                user_input[CONF_UPDATER] = info[CONF_UPDATER]
 
             self.data = user_input
             result = await self.async_set_unique_id(user_input[CONF_USERNAME].strip().lower())
@@ -312,13 +310,12 @@ class Neviweb130ConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             try:
                 # validate new config entry
-                info = await async_validate_input(user_input)
-                # Merge validated values
-                user_input.update(info)
-                # Close active session
-                domain_data = self.hass.data.get(DOMAIN, {})
-                entry_data = domain_data.get(reconfigure_entry.entry_id, {})
-                session_manager = entry_data.get("session")
+                if user_input.get(CONF_USERNAME) != reconfigure_entry.data.get(CONF_USERNAME) or user_input.get(
+                    CONF_PASSWORD
+                ) != reconfigure_entry.data.get(CONF_PASSWORD):
+                    info = await async_validate_input(user_input)
+                    # Merge validated values
+                    user_input.update(info)
 
             except InvalidUserEmail:
                 errors["base"] = "invalid_user_email"
@@ -333,24 +330,6 @@ class Neviweb130ConfigFlow(ConfigFlow, domain=DOMAIN):
             if not errors:
                 await self.async_set_unique_id(reconfigure_entry.unique_id)
                 self._abort_if_unique_id_mismatch()
-
-                # Stop coordinator before closing session
-                coordinator = entry_data.get("coordinator")
-                if coordinator:
-                    _LOGGER.debug("Stopping coordinator before closing session")
-                    try:
-                        await coordinator.async_shutdown()
-                    except Exception:
-                        _LOGGER.exception("Error while stopping coordinator")
-
-                # Close active session
-                session_manager = entry_data.get("session")
-                if session_manager:
-                    _LOGGER.debug("Closing active Neviweb session before restart")
-                    try:
-                        await session_manager.close_session()
-                    except Exception:
-                        _LOGGER.exception("Error while closing Neviweb session")
 
                 # Notify user that Neviweb130 has been reloaded
                 msg = await translate_error(self.hass, "configuration_reloaded")
@@ -393,10 +372,6 @@ class Neviweb130ConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_IGNORE_MIWI,
                     default=reconfigure_entry.data.get(CONF_IGNORE_MIWI, False),
                 ): cv.boolean,
-                vol.Optional(
-                    CONF_STAT_INTERVAL,
-                    default=reconfigure_entry.data[CONF_STAT_INTERVAL],
-                ): vol.All(vol.Coerce(int), vol.Range(min=300, max=1800)),
                 vol.Optional(CONF_NOTIFY, default=reconfigure_entry.data[CONF_NOTIFY]): vol.In(
                     ["nothing", "logging", "notification", "both"]
                 ),
@@ -404,6 +379,10 @@ class Neviweb130ConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_SAFE_MODE,
                     default=reconfigure_entry.data.get(CONF_SAFE_MODE, DEFAULT_SAFE_MODE),
                 ): cv.string,
+                vol.Optional(
+                    CONF_UPDATER,
+                    default=reconfigure_entry.data.get(CONF_UPDATER, DEFAULT_UPDATER),
+                ): vol.In(["neviweb130", "marketplace"]),
             }
         )
 
@@ -559,9 +538,10 @@ class Neviweb130OptionsFlowHandler(config_entries.OptionsFlow):
 
         # Unicity : Check other entry
         for entry in self.hass.config_entries.async_entries("neviweb130"):
-            if entry.entry_id != self._config_entry.entry_id:
-                if entry.data.get("prefix") == prefix or entry.options.get("prefix") == prefix:
-                    return "duplicate_prefix"
+            if entry.entry_id != self._config_entry.entry_id and (
+                entry.data.get("prefix") == prefix or entry.options.get("prefix") == prefix
+            ):
+                return "duplicate_prefix"
 
         return None
 
@@ -611,7 +591,7 @@ class Neviweb130OptionsFlowHandler(config_entries.OptionsFlow):
             )
         except Exception as e:
             msg = await translate_error(self.hass, "neviweb130_reload_error", error=str(e))
-            _LOGGER.error("Failed to reload integration: %s", str(e))
+            _LOGGER.exception("Failed to reload integration")
             await self.hass.services.async_call(
                 "persistent_notification",
                 "create",

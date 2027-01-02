@@ -4,20 +4,22 @@ from __future__ import annotations
 
 import logging
 import os
-from datetime import timedelta
+import random
+from datetime import datetime, timedelta
 from functools import partial
 from typing import Any, cast
 
 from homeassistant import config_entries
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_SCAN_INTERVAL, CONF_USERNAME, EVENT_HOMEASSISTANT_STOP
+from homeassistant.const import CONF_SCAN_INTERVAL, CONF_USERNAME, EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntry
+from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
@@ -27,7 +29,7 @@ from .const import (
     CONF_PREFIX,
     CONF_REQUEST_LIMIT,
     CONF_SAFE_MODE,
-    CONF_STAT_INTERVAL,
+    CONF_UPDATER,
     DEFAULT_REQUEST_LIMIT,
     DOMAIN,
     ICON_DIR,
@@ -36,13 +38,16 @@ from .const import (
     VERSION,
 )
 from .coordinator import Neviweb130Client, PyNeviweb130Error, async_setup_coordinator
-from .devices import load_devices, save_devices
+from .devices import NeviwebDeviceStatsStore
 from .helpers import (
     DailyRequestCounter,
+    NeviwebStatsScheduler,
     async_notify_once_or_update,
     extract_log_options,
+    is_installed_by_marketplace,
     normalize_yaml_config,
     sanitize_entry_data,
+    set_marketplace_updater,
     set_validation_translations,
     setup_logger,
     translate_error,
@@ -51,16 +56,20 @@ from .helpers import (
 )
 
 # Exposed for Home Assistant YAML validation.
-from .schema import CONFIG_SCHEMA  # noqa: F401
+from .schema import (
+    CONFIG_SCHEMA,
+    PLATFORMS,
+)
 from .schema import HOMEKIT_MODE as DEFAULT_HOMEKIT_MODE
 from .schema import IGNORE_MIWI as DEFAULT_IGNORE_MIWI
 from .schema import NOTIFY as DEFAULT_NOTIFY
-from .schema import PLATFORMS
 from .schema import PREFIX as DEFAULT_PREFIX
 from .schema import SAFE_MODE as DEFAULT_SAFE_MODE
 from .schema import SCAN_INTERVAL_SCHEMA as DEFAULT_SCAN_INTERVAL
-from .schema import STAT_INTERVAL as DEFAULT_STAT_INTERVAL
+from .schema import UPDATER as DEFAULT_UPDATER
 from .session_manager import SessionManager
+
+__all__ = ["CONFIG_SCHEMA"]
 
 LOG_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../neviweb130_log.txt"))
 _LOGGER = logging.getLogger(__name__)
@@ -141,14 +150,10 @@ async def async_shutdown(hass: HomeAssistant, event=None):
         _LOGGER.warning("DOMAIN not found in hass.data during shutdown — nothing to save.")
         return
 
-    conf_dir = domain_data.get("conf_dir")
-    if not conf_dir:
-        _LOGGER.error("conf_dir is missing during shutdown — data will not be saved.")
-        return
-
-    data = domain_data.get("device_dict", {})
-    await save_devices(conf_dir, data)
-    _LOGGER.info("Energy stat data saved")
+    stats_store: NeviwebDeviceStatsStore | None = domain_data.get("stats_store")
+    if stats_store:
+        await stats_store.async_save_now()
+        _LOGGER.info("Energy stat data saved to HA Store")
 
     if "coordinator" in domain_data:
         _LOGGER.info("Stopping coordinator")
@@ -306,12 +311,27 @@ async def async_migrate_device_models(hass):
             )
 
 
-async def async_unload_entry(hass, entry):
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
-    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    entry_data = hass.data[DOMAIN].get(entry.entry_id, {})
+    platforms = entry_data.get("loaded_platforms", PLATFORMS)
+
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, platforms)
 
     if unload_ok:
-        hass.data[DOMAIN].pop(entry.entry_id)
+        # Stop coordinator and close Neviweb session
+        if coordinator := entry_data.get("coordinator"):
+            await coordinator.stop()
+
+        hass.data[DOMAIN].pop(entry.entry_id, None)
+
+        # If this was the last active entry, stop the hourly timer and save the store
+        remaining_entries = [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id]
+        if not remaining_entries:
+            if unsub := hass.data[DOMAIN].pop("stats_unsub", None):
+                unsub()
+            if stats_store := hass.data[DOMAIN].get("stats_store"):
+                await stats_store.async_save_now()
 
     return unload_ok
 
@@ -329,7 +349,7 @@ def parse_scan_interval(scan_interval):
         h, m, s = map(int, scan_interval.split(":"))
         return timedelta(hours=h, minutes=m, seconds=s)
     else:
-        raise ValueError("Invalid scan interval format")
+        raise TypeError("Invalid scan interval format")
 
 
 def get_scan_interval(entry: ConfigEntry) -> timedelta:
@@ -345,8 +365,16 @@ def get_scan_interval(entry: ConfigEntry) -> timedelta:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up neviweb130 from a config entry."""
-    counter = DailyRequestCounter(hass)
-    await counter.async_load()
+    hass.data.setdefault(DOMAIN, {})
+    hass.data[DOMAIN].setdefault(entry.entry_id, {})
+
+    # Share the DailyRequestCounter between all accounts (Sinopé has one quota per IP)
+    if "counter" not in hass.data[DOMAIN]:
+        counter = DailyRequestCounter(hass)
+        await counter.async_load()
+        hass.data[DOMAIN]["counter"] = counter
+    else:
+        counter = hass.data[DOMAIN]["counter"]
 
     set_validation_translations(
         await translate_error(hass, "not_supported"),
@@ -386,8 +414,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.config_entries.async_update_entry(entry, data=new_data)
         _LOGGER.debug("Migrated config entry: added safe_mode=%s", DEFAULT_SAFE_MODE)
 
-    # Register the event listener for Home Assistant stop event
-    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, partial(async_shutdown, hass))
+    # Add update method if not in entry.data
+    if CONF_UPDATER not in entry.data:
+        new_data = {**entry.data, CONF_UPDATER: DEFAULT_UPDATER}
+        hass.config_entries.async_update_entry(entry, data=new_data)
+        _LOGGER.debug("Updated update method setting=%s", DEFAULT_UPDATER)
+
+    # Register the event listener for Home Assistant stop event (only once)
+    if not hass.data[DOMAIN].get("stop_listener_registered"):
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, partial(async_shutdown, hass))
+        hass.data[DOMAIN]["stop_listener_registered"] = True
 
     if entry.unique_id is None:
         _LOGGER.warning("Config entry has no unique_id.")
@@ -396,16 +432,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             hass.config_entries.async_update_entry(entry, unique_id=new_unique_id)
             _LOGGER.info("Migrated config entry to unique_id: %s", new_unique_id)
 
-    # Detect .storage path
-    conf_dir = hass.config.path(".storage")
-    hass.data.setdefault(DOMAIN, {})
-    hass.data[DOMAIN].setdefault(entry.entry_id, {})
-    hass.data[DOMAIN]["conf_dir"] = conf_dir
-
-    # Load saved devices data
-    device_dict = await load_devices(conf_dir)
-    hass.data[DOMAIN]["device_dict"] = device_dict
-    _LOGGER.debug("device_dict = %s", device_dict)
+    if "stats_store" not in hass.data[DOMAIN]:
+        stats_store = NeviwebDeviceStatsStore(hass)
+        await stats_store.async_load()
+        hass.data[DOMAIN]["stats_store"] = stats_store
+        _LOGGER.debug("stats_store loaded = %s", stats_store.devices)
+    else:
+        stats_store = hass.data[DOMAIN]["stats_store"]
 
     # Call async_migrate_device_models before setting up devices
     _LOGGER.info("Migrating neviweb130 device models to string...")
@@ -440,20 +473,48 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     ignore_miwi = entry.data.get(CONF_IGNORE_MIWI, DEFAULT_IGNORE_MIWI)
     _LOGGER.debug("Setting ignore miwi mode to: %s", ignore_miwi)
 
-    stat_interval = entry.data.get(CONF_STAT_INTERVAL, DEFAULT_STAT_INTERVAL)
-    _LOGGER.debug("Setting stat interval to: %s", stat_interval)
-
     notify = entry.data.get(CONF_NOTIFY, DEFAULT_NOTIFY)
     _LOGGER.debug("Setting notification method to: %s", notify)
 
     safe_mode = entry.data.get(CONF_SAFE_MODE, DEFAULT_SAFE_MODE)
     _LOGGER.debug("Setting safe_mode to: %s", safe_mode)
 
+    updater = entry.data.get(CONF_UPDATER, DEFAULT_UPDATER)
+    _LOGGER.debug("Setting update method to: %s", updater)
+
     prefix = entry.options.get(CONF_PREFIX, entry.data.get(CONF_PREFIX, DEFAULT_PREFIX))
     _LOGGER.debug("Setting prefix to: %s", prefix)
 
     request_limit = entry.options.get(CONF_REQUEST_LIMIT, DEFAULT_REQUEST_LIMIT)
     hass.data[DOMAIN][entry.entry_id]["request_limit"] = request_limit
+
+    # Create the scheduler that updates the stats one device at a time (shared between all accounts)
+    if "stats_scheduler" not in hass.data[DOMAIN]:
+        stats_scheduler = NeviwebStatsScheduler(
+            hass=hass,
+            stats_store=stats_store,
+            request_counter=counter,
+            request_limit=request_limit,
+            delay_between_devices=1.5,
+        )
+        hass.data[DOMAIN]["stats_scheduler"] = stats_scheduler
+
+        @callback
+        def _on_hourly_stat_tick(now: datetime) -> None:
+            hass.async_create_task(stats_scheduler.async_run_all())
+
+        # Random time between HH:10 and HH:15, chosen at each start, so that all installations don't
+        # call Neviweb at the same second
+        minute, second = random.randint(10, 14), random.randint(0, 59)
+        _LOGGER.debug("Hourly stats will be updated at HH:%02d:%02d", minute, second)
+        hass.data[DOMAIN]["stats_unsub"] = async_track_time_change(
+            hass,
+            _on_hourly_stat_tick,
+            minute=minute,
+            second=second,
+        )
+    else:
+        stats_scheduler = hass.data[DOMAIN]["stats_scheduler"]
 
     session_manager = SessionManager()
     hass.data[DOMAIN][entry.entry_id].update(
@@ -495,18 +556,41 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             "scan_interval": SCAN_INTERVAL,
             "homekit_mode": homekit_mode,
             "ignore_miwi": ignore_miwi,
-            "stat_interval": stat_interval,
             "notify": notify,
             "safe_mode": safe_mode,
             "prefix": prefix,
         }
     )
 
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    platforms = list(PLATFORMS)
 
-    # Force one refresh after all entities have been created.
-    hass.async_create_task(
-        initialized_coordinator.async_request_refresh()
-    )
+    if updater == DEFAULT_UPDATER:
+        platforms.append(Platform.UPDATE)
+        # Deactivate Marketplace updater for neviweb130
+        if await hass.async_add_executor_job(is_installed_by_marketplace, hass):
+            # Deactivate Marketplace updater
+            set_marketplace_updater(hass, False)
+        else:
+            _LOGGER.warning("Not installed via Marketplace, cannot deactivate Marketplace updater.")
+    else:
+        if await hass.async_add_executor_job(is_installed_by_marketplace, hass):
+            # Insure Marketplace updater is activated
+            set_marketplace_updater(hass, True)
+        else:
+            _LOGGER.warning(
+                "Not installed via Marketplace, no updater available with option update_method=%s",
+                updater,
+            )
+
+    await hass.config_entries.async_forward_entry_setups(entry, platforms)
+
+    hass.data[DOMAIN][entry.entry_id]["loaded_platforms"] = platforms
+
+    # Force one refresh after all entities have been created, and run initial stats sync
+    async def _initial_refresh_and_stats() -> None:
+        await initialized_coordinator.async_request_refresh()
+        await stats_scheduler.async_run_all()
+
+    hass.async_create_task(_initial_refresh_and_stats())
 
     return True

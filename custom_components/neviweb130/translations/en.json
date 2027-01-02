@@ -4,43 +4,43 @@
     "step": {
       "user": {
         "title": "Neviweb130: Sinope Zigbee and Wi-Fi devices control",
-        "description": "Enter your Neviweb credentials and options: login (email), password, locations (use fields location, location 2 and location 3 if you have multiple locations, or leave all 3 empty to auto-detect), (set to _ to block detection), scan_interval, homekit_support, stat_interval and notifications.\n(* = required), Click on button ? for help and documentation.",
+        "description": "Enter your Neviweb credentials and options: login (email), password, locations (use fields location, location 2 and location 3 if you have multiple locations, or leave all 3 empty to auto-detect), (set to _ to block detection), scan_interval, homekit_support, and notifications.\n(* = required), Click on button ? for help and documentation.",
         "data": {
           "prefix": "Neviweb account name, optional for first account.",
           "username": "Neviweb email",
-          "password": "[%key:common::config_flow::data::password%]",
+          "password": "Neviweb password",
           "network": "Optional, First Neviweb location name or '_' or nothing for auto detection.",
           "network2": "Optional, Second Neviweb location name or '_' or nothing for auto detection.",
           "network3": "Optional, Third Neviweb location name or '_' or nothing for auto detection.",
           "homekit_mode": "Optional, Homekit support True/False",
           "ignore_miwi": "Optional, Ignore miwi devices",
           "scan_interval": "Optional, Neviweb polling interval, 300 to 600 sec.",
-          "stat_interval": "Optional, Devices energy statistic polling interval, 300 to 1800 sec.",
           "notify": "Optional, Get notification in case of device error.",
-          "safe_mode": "Optional, Put device ID to update in safe mode or '-'."
+          "safe_mode": "Optional, Put device ID to update in safe mode or '-'.",
+          "update_method": "Select 'neviweb130' or 'marketplace' to manage updates. Default: neviweb130."
         }
       },
       "reconfigure": {
         "title": "Neviweb130: reconfigure options",
-        "description": "Update your Neviweb credentials and options: login (email), password, locations (use fields location, location 2 and location 3 if you have multiple locations, or leave all 3 empty to auto-detect), (set to _ to block detection), scan_interval, homekit_support, stat_interval and notifications.\n(* = required), Click on button ? for help and documentation.",
+        "description": "Update your Neviweb credentials and options: login (email), password, locations (use fields location, location 2 and location 3 if you have multiple locations, or leave all 3 empty to auto-detect), (set to _ to block detection), scan_interval, homekit_support, and notifications.\n(* = required), Click on button ? for help and documentation.",
         "data": {
           "prefix": "Neviweb account name, required for all accounts, set to default for first one.",
           "username": "Neviweb email",
-          "password": "[%key:common::config_flow::data::password%]",
+          "password": "Neviweb password",
           "network": "Optional, First Neviweb location name or '_' or nothing for auto detection.",
           "network2": "Optional, Second Neviweb location name or '_' or nothing for auto detection.",
           "network3": "Optional, Third Neviweb location name or '_' or nothing for auto detection.",
           "homekit_mode": "Optional, Homekit support True/False",
           "ignore_miwi": "Optional, Ignore miwi devices",
           "scan_interval": "Optional, Neviweb polling interval, 300 to 600 sec.",
-          "stat_interval": "Optional, Devices energy statistic polling interval, 300 to 1800 sec.",
           "notify": "Optional, Get notification in case of device error.",
-          "safe_mode": "Optional, Put device ID to update in safe mode or '-'."
+          "safe_mode": "Optional, Put device ID to update in safe mode or '-'.",
+          "update_method": "Select 'neviweb130' or 'marketplace' to manage updates. Default: neviweb130."
         }
       }
     },
     "abort": {
-      "already_configured": "[%key:common::config_flow::abort::already_configured_service%]",
+      "already_configured": "This service is already configured.",
       "already_configured_for_this_user": "A configuration already exist for this Neviweb user.",
       "Max_three_instances_allowed": "You cannot add more than three instances of this integration."
     },
@@ -49,7 +49,7 @@
       "invalid_user_email": "Email provided is not valid.",
       "bad_data_entry": "Check data entered for errors.",
       "bad_network_name": "Network name can't contain accented characters.",
-      "unknown": "[%key:common::config_flow::error::unknown%]",
+      "unknown": "Unexpected error.",
       "empty_folder": "Folder cannot be empty.",
       "invalid_characters": "Folder name contains invalid characters.",
       "folder_not_found": "Folder {folder} does not exist.",
@@ -438,7 +438,7 @@
       "hc_second_display": {
         "name": "Second Display",
         "state": {
-          "exteriorTemperature": "Exterior temperature",
+          "exteriortemperature": "Exterior temperature",
           "setpoint": "Setpoint",
           "none": "Ambiant temperature"
         }
@@ -524,7 +524,7 @@
         "name": "Second Display",
         "state": {
           "default": "Automatic",
-          "exteriorTemperature": "Exterior temperature",
+          "exteriortemperature": "Exterior temperature",
           "setpoint": "Setpoint"
         }
       },
@@ -672,11 +672,8 @@
       "cool_stage2_hourly_total_count": {
         "name": "CoolStage2 hourly total count"
       },
-      "daily_flow_count": {
-        "name": "Daily Flow"
-      },
-      "daily_kwh_count": {
-        "name": "Daily Energy"
+      "daily_usage": {
+        "name": "Daily usage"
       },
       "emergency_heat_hourly_count": {
         "name": "EmergencyHeat hourly count"
@@ -711,20 +708,14 @@
       "heat_stage2_hourly_total_count": {
         "name": "HeatStage2 hourly tota count"
       },
-      "hourly_flow_count": {
-        "name": "Hourly Flow"
-      },
-      "hourly_kwh_count": {
-        "name": "Hourly Energy"
+      "hourly_usage": {
+        "name": "Hourly usage"
       },
       "humidity": {
         "name": "Humidity"
       },
-      "monthly_flow_count": {
-        "name": "Monthly Flow"
-      },
-      "monthly_kwh_count": {
-        "name": "Monthly Energy"
+      "monthly_usage": {
+        "name": "Monthly usage"
       },
       "motor_position": {
         "name": "Motor position"
@@ -750,11 +741,8 @@
       "sensor_temperature": {
         "name": "Sensor Temperature"
       },
-      "total_flow_count": {
-        "name": "Total Flow"
-      },
-      "total_kwh_count": {
-        "name": "Total Energy"
+      "total_usage": {
+        "name": "Total usage"
       },
       "valve_closure": {
         "name": "Valve closure",
@@ -764,7 +752,7 @@
           "water": "Water leak"
         }
       },
-      "water_temperature":{
+      "water_temperature": {
         "name": "water temperature"
       },
       "wattage": {
@@ -778,6 +766,9 @@
       },
       "wifirssi": {
         "name": "Signal Strength"
+      },
+      "yearly_usage": {
+        "name": "Yearly usage"
       }
     },
     "switch": {
@@ -838,7 +829,6 @@
         }
       }
     },
-
     "set_light_keypad_lock": {
       "name": "Set light keypad lock",
       "description": "Lock or unlock the keypad of a light or dimmer device.",
@@ -853,7 +843,6 @@
         }
       }
     },
-
     "set_switch_keypad_lock": {
       "name": "Set switch keypad lock",
       "description": "Lock or unlock the keypad of a switch device.",
@@ -868,7 +857,6 @@
         }
       }
     },
-
     "set_light_timer": {
       "name": "Set light timer",
       "description": "Set a timer for a light device. Device will turn off after the selected delay.",
@@ -883,7 +871,6 @@
         }
       }
     },
-
     "set_switch_timer": {
       "name": "Set switch timer",
       "description": "Set a timer for a switch device. Device will turn off after the selected delay.",
@@ -898,7 +885,6 @@
         }
       }
     },
-
     "set_switch_timer2": {
       "name": "Set switch timer 2",
       "description": "Set the secondary timer (timer2) for multi-controller switch devices.",
@@ -913,7 +899,6 @@
         }
       }
     },
-
     "set_switch_power_timer": {
       "name": "Set switch power timer",
       "description": "Set a timer for RM3250ZB power switch devices. Device will turn off after the selected delay.",
@@ -928,7 +913,6 @@
         }
       }
     },
-
     "set_switch_temp_alert": {
       "name": "Set switch temperature alert",
       "description": "Configure low temperature alert threshold for MC3100ZB switch.",
@@ -943,7 +927,6 @@
         }
       }
     },
-
     "set_time_format": {
       "name": "Set time format",
       "description": "Set device time format to 12h or 24h.",
@@ -958,7 +941,6 @@
         }
       }
     },
-
     "set_temperature_format": {
       "name": "Set temperature format",
       "description": "Set device temperature format to Celsius or Fahrenheit.",
@@ -973,7 +955,6 @@
         }
       }
     },
-
     "set_led_indicator": {
       "name": "Set LED indicator color",
       "description": "Set LED indicator color for each light state (on/off).",
@@ -992,7 +973,6 @@
         }
       }
     },
-
     "set_led_on_intensity": {
       "name": "Set LED on intensity",
       "description": "Set LED indicator intensity when the light is on.",
@@ -1007,7 +987,6 @@
         }
       }
     },
-
     "set_led_off_intensity": {
       "name": "Set LED off intensity",
       "description": "Set LED indicator intensity when the light is off.",
@@ -1022,7 +1001,6 @@
         }
       }
     },
-
     "set_light_min_intensity": {
       "name": "Set minimum light intensity",
       "description": "Set dimmer minimum intensity.",
@@ -1037,7 +1015,6 @@
         }
       }
     },
-
     "set_second_display": {
       "name": "Set second display",
       "description": "Configure thermostat secondary display (setpoint or outside temperature).",
@@ -1052,7 +1029,6 @@
         }
       }
     },
-
     "set_backlight": {
       "name": "Set backlight",
       "description": "Set backlight intensity or mode.",
@@ -1067,7 +1043,6 @@
         }
       }
     },
-
     "set_wattage": {
       "name": "Set wattage override",
       "description": "Configure wattage override for light or dimmer.",
@@ -1082,7 +1057,6 @@
         }
       }
     },
-
     "set_setpoint_max": {
       "name": "Set maximum setpoint",
       "description": "Set climate device room setpoint max temperature setpoint.",
@@ -1097,7 +1071,6 @@
         }
       }
     },
-
     "set_setpoint_min": {
       "name": "Set minimum setpoint",
       "description": "Set climate device room setpoint min temperature setpoint.",
@@ -1112,7 +1085,6 @@
         }
       }
     },
-
     "set_room_setpoint_away": {
       "name": "Set away heating setpoint",
       "description": "Set climate device away room setpoint temperature for all Wi-Fi thermostats.",
@@ -1127,7 +1099,6 @@
         }
       }
     },
-
     "set_cool_setpoint_away": {
       "name": "Set away cooling setpoint",
       "description": "Set climate device away cool setpoint temperature for TH6xxxWF and HP6000WF thermostats.",
@@ -1142,7 +1113,6 @@
         }
       }
     },
-
     "set_floor_air_limit": {
       "name": "Set floor air limit",
       "description": "Set floor thermostat max air limit temperature.",
@@ -1157,7 +1127,6 @@
         }
       }
     },
-
     "set_sensor_closure_action": {
       "name": "Set sensor closure action",
       "description": "Set water leak sensor closure action service. Only for leak sensor connected directly to Sedna valve.",
@@ -1172,7 +1141,6 @@
         }
       }
     },
-
     "set_sensor_leak_alert": {
       "name": "Set leak alert",
       "description": "Enable or disable leak alert for sensor.",
@@ -1187,7 +1155,6 @@
         }
       }
     },
-
     "set_sensor_temp_alert": {
       "name": "Set temperature alert",
       "description": "Enable or disable low temperature alert for leak sensor.",
@@ -1202,7 +1169,6 @@
         }
       }
     },
-
     "set_valve_alert": {
       "name": "Set valve battery alert",
       "description": "Enable or disable battery alert for Sedna valve.",
@@ -1217,7 +1183,6 @@
         }
       }
     },
-
     "set_valve_temp_alert": {
       "name": "Set valve temperature alert",
       "description": "Enable or disable temperature alert for Sedna valve.",
@@ -1232,7 +1197,6 @@
         }
       }
     },
-
     "set_early_start": {
       "name": "Set early start",
       "description": "Set thermostats early start for heating (for Wi-Fi thermostat).",
@@ -1247,7 +1211,6 @@
         }
       }
     },
-
     "set_air_floor_mode": {
       "name": "Set air/floor mode",
       "description": "Set floor thermostat control mode via Ambient or Floor temperature sensor.",
@@ -1262,7 +1225,6 @@
         }
       }
     },
-
     "set_phase_control": {
       "name": "Set phase control",
       "description": "Set dimmer light phase control mode «reverse» or «forward».",
@@ -1277,7 +1239,6 @@
         }
       }
     },
-
     "set_hvac_dr_options": {
       "name": "Set HVAC DR options",
       "description": "Set demand response attributes for thermostats in Éco Sinopé mode.",
@@ -1308,7 +1269,6 @@
         }
       }
     },
-
     "set_hvac_dr_setpoint": {
       "name": "Set HVAC DR setpoint",
       "description": "Set demand response setpoint reduction value for thermostats in Éco Sinopé mode.",
@@ -1327,7 +1287,6 @@
         }
       }
     },
-
     "set_load_dr_options": {
       "name": "Set load DR options",
       "description": "Set demand response attributes for load controller in Éco Sinopé mode.",
@@ -1350,7 +1309,6 @@
         }
       }
     },
-
     "set_control_onoff": {
       "name": "Set controller output",
       "description": "Set valve controller MC3100ZB onOff and onOff2 output status.",
@@ -1369,7 +1327,6 @@
         }
       }
     },
-
     "set_auxiliary_load": {
       "name": "Set auxiliary load",
       "description": "Set floor and low voltage Zigbee thermostats auxiliary heat load in watt.",
@@ -1388,7 +1345,6 @@
         }
       }
     },
-
     "set_cycle_output": {
       "name": "Set cycle output",
       "description": "Equipment configuration should be performed by a professional. Set both Wi-Fi and Zigbee low voltage thermostats primary cycle time in minutes.",
@@ -1403,7 +1359,6 @@
         }
       }
     },
-
     "set_aux_cycle_output": {
       "name": "Set auxiliary cycle output",
       "description": "Equipment configuration should be performed by a professional. Set both Wi-Fi and Zigbee low voltage thermostats auxiliary cycle time in minutes.",
@@ -1418,7 +1373,6 @@
         }
       }
     },
-
     "set_battery_type": {
       "name": "Set battery type",
       "description": "Set leak sensor battery type, alkaline or lithium.",
@@ -1433,7 +1387,6 @@
         }
       }
     },
-
     "set_pump_protection": {
       "name": "Set pump protection",
       "description": "Set pump protection on/off status for low voltage thermostats.",
@@ -1448,7 +1401,6 @@
         }
       }
     },
-
     "set_tank_size": {
       "name": "Set tank size",
       "description": "Set water heater tank size for RM3500ZB Calypso load controller.",
@@ -1463,7 +1415,6 @@
         }
       }
     },
-
     "set_controlled_device": {
       "name": "Set controlled device",
       "description": "Set device type controlled by RM3250ZB load controller.",
@@ -1478,7 +1429,6 @@
         }
       }
     },
-
     "set_cool_setpoint_max": {
       "name": "Set max cooling setpoint",
       "description": "Set climate device room cooling setpoint max temperature for HP6000WF, TH1134ZB-HC, TH6500WF and TH6250WF.",
@@ -1493,7 +1443,6 @@
         }
       }
     },
-
     "set_cool_setpoint_min": {
       "name": "Set min cooling setpoint",
       "description": "Set climate device room cooling setpoint min temperature for HP6000WF, TH1134ZB-HC, TH6500WF and TH6250WF.",
@@ -1508,7 +1457,6 @@
         }
       }
     },
-
     "set_low_temp_protection": {
       "name": "Set low temperature protection",
       "description": "Set Calypso low temperature protection  on/off. If water temperature goes below selected temperature from 45 to 55 oC, heating will turn on automatically.",
@@ -1523,7 +1471,6 @@
         }
       }
     },
-
     "set_flow_meter_model": {
       "name": "Set flow meter model",
       "description": "Set Sedna 2nd gen flow meter model and turn on/off flow meter protection.",
@@ -1538,7 +1485,6 @@
         }
       }
     },
-
     "set_flow_meter_delay": {
       "name": "Set flow meter delay",
       "description": "Set Sedna 2nd gen flow meter delay before leak alarm is turned on.",
@@ -1553,7 +1499,6 @@
         }
       }
     },
-
     "set_flow_meter_options": {
       "name": "Set flow meter options",
       "description": "Set Sedna 2nd gen flow meter action in case of leak detection.",
@@ -1572,7 +1517,6 @@
         }
       }
     },
-
     "set_floor_limit_high": {
       "name": "Set floor limit high",
       "description": "Set climate device maximum floor limit temperature.",
@@ -1587,7 +1531,6 @@
         }
       }
     },
-
     "set_floor_limit_low": {
       "name": "Set floor limit low",
       "description": "Set climate device minimum floor limit temperature.",
@@ -1602,7 +1545,6 @@
         }
       }
     },
-
     "set_tank_type": {
       "name": "Set tank type",
       "description": "Set tank type for LM4110-ZB.",
@@ -1617,7 +1559,6 @@
         }
       }
     },
-
     "set_gauge_type": {
       "name": "Set gauge type",
       "description": "Set gauge type for LM4110-ZB on propane tank.",
@@ -1632,7 +1573,6 @@
         }
       }
     },
-
     "set_low_fuel_alert": {
       "name": "Set low fuel alert",
       "description": "Set low fuel level limit for propane tank.",
@@ -1647,7 +1587,6 @@
         }
       }
     },
-
     "set_tank_height": {
       "name": "Set tank height",
       "description": "Set tank height for LM4110-ZB on oil tank. Tank type need to be set to «oil» before.",
@@ -1662,7 +1601,6 @@
         }
       }
     },
-
     "set_fuel_alert": {
       "name": "Set fuel alert",
       "description": "Set fuel alert, on/off for LM4110-ZB.",
@@ -1677,7 +1615,6 @@
         }
       }
     },
-
     "set_refuel_alert": {
       "name": "Set refuel alert",
       "description": "Set refuel alert, on/off for LM4110-ZB.",
@@ -1692,7 +1629,6 @@
         }
       }
     },
-
     "set_battery_alert": {
       "name": "Set battery alert",
       "description": "Enable or disable battery alert.",
@@ -1707,7 +1643,6 @@
         }
       }
     },
-
     "set_power_supply": {
       "name": "Set power supply",
       "description": "Set power supply type for Sedna valve.",
@@ -1722,7 +1657,6 @@
         }
       }
     },
-
     "set_input_output_names": {
       "name": "Set I/O names",
       "description": "Set names for input 1 and 2 and output 1 and 2 for multi controller MC3100ZB. You can leave blank unwanted fields.",
@@ -1749,7 +1683,6 @@
         }
       }
     },
-
     "set_activation": {
       "name": "Set activation",
       "description": "Activate or deactivate devices which are no longer connected or are reconnected to prevent neviweb polling for unavailable device.",
@@ -1764,7 +1697,6 @@
         }
       }
     },
-
     "set_key_double_up": {
       "name": "Set double-tap action",
       "description": "Activate or deactivate double up key press action for DM2550ZB.",
@@ -1779,7 +1711,6 @@
         }
       }
     },
-
     "set_sensor_type": {
       "name": "Set sensor type",
       "description": "Set floor sensor type 10k or 12k.",
@@ -1794,7 +1725,6 @@
         }
       }
     },
-
     "set_remaining_time": {
       "name": "Set remaining time",
       "description": "Set Remaining Time in seconds before the RM3500xx restart water heating.",
@@ -1809,7 +1739,6 @@
         }
       }
     },
-
     "set_on_off_input_delay": {
       "name": "Set input delay",
       "description": "Set the 2 input on/off delay from « off » to 3 hrs. Input will be sent after that delay.",
@@ -1832,7 +1761,6 @@
         }
       }
     },
-
     "set_em_heat": {
       "name": "Set emergency heat",
       "description": "Turn emergency heat on.",
@@ -1847,7 +1775,6 @@
         }
       }
     },
-
     "set_heat_pump_operation_limit": {
       "name": "Set heat pump operation limit",
       "description": "Equipment configuration should be performed by a professional. Set the outside low temperature limit for heat pump operation. Depend on heat pump model.",
@@ -1862,7 +1789,6 @@
         }
       }
     },
-
     "set_cool_lockout_temperature": {
       "name": "Set cool lockout temperature",
       "description": "Do not allow cooling for heat pump, if outside temperature is below this temperature.",
@@ -1877,7 +1803,6 @@
         }
       }
     },
-
     "set_heat_lockout_temperature": {
       "name": "Set heat lockout temperature",
       "description": "Do not allow heating for registered thermostats, if outside temperature is above this temperature.",
@@ -1892,7 +1817,6 @@
         }
       }
     },
-
     "set_display_config": {
       "name": "set_display_config",
       "description": "Set heat pump display on/off.",
@@ -1907,7 +1831,6 @@
         }
       }
     },
-
     "set_sound_config": {
       "name": "Set sound config",
       "description": "Set heat pump sound on/off.",
@@ -1922,7 +1845,6 @@
         }
       }
     },
-
     "set_hc_second_display": {
       "name": "Set second display (HC)",
       "description": "Set the second neviweb130 thermostat display to show setpoint or outside temperature for TH1134ZB-HC.",
@@ -1937,7 +1859,6 @@
         }
       }
     },
-
     "set_language": {
       "name": "Set language",
       "description": "Set the device display language for neviweb130 thermostat for TH1134ZB-HC, HP6000ZB-xx, TH6500WF, TH6250WF and TH6250WF-PRO.",
@@ -1952,7 +1873,6 @@
         }
       }
     },
-
     "set_reversing_valve_polarity": {
       "name": "Set reversing valve polarity",
       "description": "Set the polarity of the heat pump reversing valve. Equipment configuration should be performed by a professional.",
@@ -1967,7 +1887,6 @@
         }
       }
     },
-
     "set_min_time_on": {
       "name": "Set minimum ON time",
       "description": "Set minimum ON duration before the device can turn off again. Equipment configuration should be performed by a professional.",
@@ -1994,7 +1913,6 @@
         }
       }
     },
-
     "set_min_time_off": {
       "name": "Set minimum OFF time",
       "description": "Set minimum OFF duration before the device can turn on again. Equipment configuration should be performed by a professional.",
@@ -2017,7 +1935,6 @@
         }
       }
     },
-
     "set_heat_interstage_delay": {
       "name": "Set heat interstage delay",
       "description": "Set minimum heating time before increasing heating stage. Equipment configuration should be performed by a professional.",
@@ -2032,7 +1949,6 @@
         }
       }
     },
-
     "set_cool_interstage_delay": {
       "name": "Set cool interstage delay",
       "description": "Set minimum cooling time before increasing cooling stage. Equipment configuration should be performed by a professional.",
@@ -2047,7 +1963,6 @@
         }
       }
     },
-
     "set_neviweb_status": {
       "name": "Set Neviweb status",
       "description": "Set global Neviweb occupancy status (home or away) via GT130.",
@@ -2062,7 +1977,6 @@
         }
       }
     },
-
     "set_climate_neviweb_status": {
       "name": "Set climate Neviweb status",
       "description": "Set global Neviweb occupancy status (home or away) via thermostat.",
@@ -2077,7 +1991,6 @@
         }
       }
     },
-
     "set_accessory_type": {
       "name": "Set accessory type",
       "description": "Set accessory type (humidifier, dehumidifier, air-exchanger). Equipment configuration should be performed by a professional.",
@@ -2092,7 +2005,6 @@
         }
       }
     },
-
     "set_schedule_mode": {
       "name": "Set schedule mode",
       "description": "Set thermostat schedule mode (manual or auto).",
@@ -2107,7 +2019,6 @@
         }
       }
     },
-
     "set_flow_alarm_disable_timer": {
       "name": "Set flow alarm disable timer",
       "description": "Set a timer to disable flowmeter alarm action for Sedna 2nd gen valves.",
@@ -2122,7 +2033,6 @@
         }
       }
     },
-
     "set_heatcool_setpoint_delta": {
       "name": "Set heat/cool setpoint delta",
       "description": "Set delta temperature between heating and cooling setpoints in auto mode.",
@@ -2137,7 +2047,6 @@
         }
       }
     },
-
     "set_fan_filter_reminder": {
       "name": "Set fan filter reminder",
       "description": "Set fan filter reminder period.",
@@ -2152,7 +2061,6 @@
         }
       }
     },
-
     "set_temperature_offset": {
       "name": "Set temperature offset",
       "description": "Set thermostat temperature offset.",
@@ -2167,7 +2075,6 @@
         }
       }
     },
-
     "set_aux_heating_source": {
       "name": "Set auxiliary heating source",
       "description": "Set auxiliary heating source type. Equipment configuration should be performed by a professional.",
@@ -2182,7 +2089,6 @@
         }
       }
     },
-
     "set_fan_speed": {
       "name": "Set fan speed",
       "description": "Set thermostat fan speed.",
@@ -2197,7 +2103,6 @@
         }
       }
     },
-
     "set_humidity_mode": {
       "name": "Set humidity mode",
       "description": "Set humidity setpoint mode.",
@@ -2212,7 +2117,6 @@
         }
       }
     },
-
     "set_heat_dissipation_time": {
       "name": "Set heat dissipation time",
       "description": "Set heating purge time. Equipment configuration should be performed by a professional.",
@@ -2227,7 +2131,6 @@
         }
       }
     },
-
     "set_cool_dissipation_time": {
       "name": "Set cool dissipation time",
       "description": "Set cooling purge time. Equipment configuration should be performed by a professional.",
@@ -2244,6 +2147,10 @@
     }
   },
   "issues": {
+    "records_mismatch": {
+      "title": "Energy records disagree for {device}",
+      "description": "Neviweb's records for this device contradict each other. The values are kept as received.\n\n{details}\n\nPlease report it at {url}"
+    },
     "dangerous_attribute_change": {
       "title": "Risky attribute change",
       "description": "Changing attribute {attribute}\non entity {entity}\nmay cause unexpected or unsafe device behavior.\nValue attempted: {value}.\n\nFor more information, consult : {doc_url}"

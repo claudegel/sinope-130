@@ -21,6 +21,7 @@ ci = [
     "mypy",
     "types-requests~=2.32.4",
     "homeassistant-stubs~=2025.11.2",
+    "types-aiofiles>=25.1.0.20261220",
 ]
 
 [tool.hatch.build.targets.sdist]
@@ -49,6 +50,7 @@ python_version = "3.13"
 check_untyped_defs = true
 warn_unused_ignores = true
 show_error_codes = true
+exclude = ["^tests/"]
 
 [tool.ruff]
 line-length = 120

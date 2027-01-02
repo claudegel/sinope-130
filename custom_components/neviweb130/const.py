@@ -10,6 +10,7 @@ with _MANIFEST_PATH.open(encoding="utf-8") as json_file:
     data = json.load(json_file)
 NAME = f"{data['name']}"
 DOMAIN = f"{data['domain']}"
+MANUFACTURER = "Sinopé"
 ICON_URL = "/neviweb130/icons"
 ICON_DIR = str(_LOADER_PATH.parent / "icons")
 VERSION = f"{data['version']}"
@@ -36,17 +37,14 @@ Documentation:
 
 {DOC_URL}
 
-To disable update notifications from Marketplace:
-Settings → Devices & Services → Entities
-Search for:
-update.sinope_neviweb130_update
-Open the entity, click on the configuration gear → ⚙️ and disable 'visible' option.
+Update notifications are now managed through the Neviweb130 configuration.
+Select your preferred updater (neviweb130 or marketplace) using the Reconfigure option.
+Default: neviweb130.
 
-Pour désactiver les notifications de mise à jour par Marketplace:
-Paramètres → Appareils et services → Entités
-Rechercher :
-update.sinope_neviweb130_update
-Ouvrir l'entité, cliquez sur la molette de configuration → ⚙️ puis désactiver l'option 'visible'.
+
+Les notifications de mise à jour sont maintenant gérées dans la configuration de Neviweb130.
+Sélectionnez votre gestionnaire de mises à jour (neviweb130 ou marketplace) avec l'option Reconfigurer.
+Par défaut : neviweb130.
 -------------------------------------------------------------------
 """
 
@@ -65,6 +63,7 @@ CONF_SAFE_MODE = "safe_mode"
 CONF_STAT_INTERVAL = "stat_interval"
 
 CONF_REQUEST_LIMIT = "request_limit"
+CONF_UPDATER = "update_method"
 CONF_UPDATE_INTERVAL = "update_check_interval"
 DEFAULT_REQUEST_LIMIT = 25000
 DEFAULT_UPDATE_INTERVAL = "6h"
@@ -530,19 +529,37 @@ RISKY_ATTRIBUTES = [
     "wifi_cycle_length",
 ]
 
+# Usage of a device: electricity or water
+USAGE_SENSORS = [
+    "hourly_usage",
+    "daily_usage",
+    "monthly_usage",
+    "yearly_usage",
+    "total_usage",
+]
+
+SKU_WITHOUT_FLOW_STATS = {
+    "VA4200WZ",
+    "VA4201WZ",
+    "VA4220WZ",
+    "VA4221WZ",
+}
+
+SKU_WITHOUT_ENERGY_STATS = {
+    "FLP55",
+    "PS120_240WF",
+}
+
 # list attributes available for each device model
 MODEL_ATTRIBUTES = {
     # thermostats
     300: {  # TH1123ZB-G2 3000W, TH1124ZB-G2 4000W
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
+            *USAGE_SENSORS,
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
-            "total_kwh_count",
             "wattage",
             "weather_icon",
         ],
@@ -569,6 +586,7 @@ MODEL_ATTRIBUTES = {
     336: {  # TH1133WF, TH1134WF
         "sensor": [
             ATTR_RSSI,
+            *USAGE_SENSORS,
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
@@ -600,17 +618,10 @@ MODEL_ATTRIBUTES = {
             "pi_heating_demand",
             "weather_icon",
         ],
-        "number": [
-            "max_temp",
-            "min_temp",
-            "setpoint_away",
-        ],
+        "number": [],
         "select": [
             "backlight",
-            "cycle_length",
-            "early_start",
             "keypad_status",
-            "occupancy_mode",
             "temp_format",
         ],
         "binary_sensor": ["activation"],
@@ -620,6 +631,7 @@ MODEL_ATTRIBUTES = {
     348: {  # TH1133CR, TH1134CR
         "sensor": [
             ATTR_RSSI,
+            *USAGE_SENSORS,
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
@@ -646,13 +658,10 @@ MODEL_ATTRIBUTES = {
     350: {  # TH1143WF, TH1144WF color screen
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
+            *USAGE_SENSORS,
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
-            "total_kwh_count",
             "weather_icon",
         ],
         "number": [
@@ -679,13 +688,10 @@ MODEL_ATTRIBUTES = {
     354: {  # TH1145WF color screen
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
+            *USAGE_SENSORS,
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
-            "total_kwh_count",
             "weather_icon",
         ],
         "number": [
@@ -712,14 +718,10 @@ MODEL_ATTRIBUTES = {
     737: {  # TH1300ZB 3600W, TH1320ZB-04, OTH3600-GA-ZB
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "gfci_status",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
+            *USAGE_SENSORS,
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
-            "total_kwh_count",
             "wattage",
             "weather_icon",
         ],
@@ -750,17 +752,13 @@ MODEL_ATTRIBUTES = {
             "safe_mode",
         ],
     },
-    738: {  # TH1300WF 3600W, TH1310WF, TH1315WF, TH1325WF, SRM40, True Comfort, concerto connect FLP55
+    738: {  # TH1300WF 3600W, TH1310WF, TH1315WF, TH1325WF, SRM40, True Comfort (PS120_240WF), concerto connect (FLP55)
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "gfci_status",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
+            *USAGE_SENSORS,
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
-            "total_kwh_count",
             "wattage",
             "weather_icon",
         ],
@@ -796,13 +794,10 @@ MODEL_ATTRIBUTES = {
     739: {  # TH1400WF low voltage
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
+            *USAGE_SENSORS,
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
-            "total_kwh_count",
             "wattage",
             "weather_icon",
         ],
@@ -839,13 +834,10 @@ MODEL_ATTRIBUTES = {
     742: {  # TH1500WF double pole
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
+            *USAGE_SENSORS,
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
-            "total_kwh_count",
             "wattage",
             "weather_icon",
         ],
@@ -874,13 +866,10 @@ MODEL_ATTRIBUTES = {
     1123: {  # TH1123ZB 3000W
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
+            *USAGE_SENSORS,
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
-            "total_kwh_count",
             "wattage",
             "weather_icon",
         ],
@@ -908,13 +897,10 @@ MODEL_ATTRIBUTES = {
     1124: {  # TH1124ZB 4000W, OTH4000-ZB
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
+            *USAGE_SENSORS,
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
-            "total_kwh_count",
             "wattage",
             "weather_icon",
         ],
@@ -942,13 +928,10 @@ MODEL_ATTRIBUTES = {
     1510: {  # TH1123WF 3000W, TH1124WF 4000W
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
+            *USAGE_SENSORS,
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
-            "total_kwh_count",
             "wattage",
             "weather_icon",
         ],
@@ -977,13 +960,10 @@ MODEL_ATTRIBUTES = {
     1512: {  # TH1134ZB-HC
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
+            *USAGE_SENSORS,
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
-            "total_kwh_count",
             "wattage",
             "weather_icon",
         ],
@@ -1017,7 +997,6 @@ MODEL_ATTRIBUTES = {
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
-            "total_kwh_count",
             "weather_icon",
         ],
         "number": [
@@ -1057,7 +1036,6 @@ MODEL_ATTRIBUTES = {
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
-            "total_kwh_count",
             "weather_icon",
         ],
         "number": [
@@ -1097,7 +1075,6 @@ MODEL_ATTRIBUTES = {
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
-            "total_kwh_count",
             "weather_icon",
         ],
         "number": [
@@ -1137,7 +1114,6 @@ MODEL_ATTRIBUTES = {
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
-            "total_kwh_count",
             "weather_icon",
         ],
         "number": [
@@ -1300,13 +1276,10 @@ MODEL_ATTRIBUTES = {
     7372: {  # TH1400ZB low voltage, TH1420ZB-01 Nordik
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
+            *USAGE_SENSORS,
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
-            "total_kwh_count",
             "weather_icon",
         ],
         "number": [
@@ -1340,13 +1313,10 @@ MODEL_ATTRIBUTES = {
     7373: {  # TH1500ZB double pole
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
+            *USAGE_SENSORS,
             "native_current_temperature",
             "outdoor_temp",
             "pi_heating_demand",
-            "total_kwh_count",
             "wattage",
             "weather_icon",
         ],
@@ -1375,10 +1345,7 @@ MODEL_ATTRIBUTES = {
     2121: {  # SW2500ZB, SW2500ZB-G2
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
-            "total_kwh_count",
+            *USAGE_SENSORS,
             "wattage",
         ],
         "number": [
@@ -1407,10 +1374,7 @@ MODEL_ATTRIBUTES = {
     2131: {  # DM2500ZB, DM2500ZB-G2
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
-            "total_kwh_count",
+            *USAGE_SENSORS,
             "wattage",
         ],
         "number": [
@@ -1441,10 +1405,7 @@ MODEL_ATTRIBUTES = {
     2132: {  # DM2550ZB, DM2550ZB-G2
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
-            "total_kwh_count",
+            *USAGE_SENSORS,
             "wattage",
         ],
         "number": [
@@ -1477,10 +1438,7 @@ MODEL_ATTRIBUTES = {
     339: {  # RM3510WF 20,8A, Wi-Fi
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
-            "total_kwh_count",
+            *USAGE_SENSORS,
             "water_temperature",
             "wattage",
             "wattage_instant",
@@ -1500,10 +1458,7 @@ MODEL_ATTRIBUTES = {
     346: {  # RM3250WF, 40A, Wi-Fi
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
-            "total_kwh_count",
+            *USAGE_SENSORS,
             "wattage",
             "wattage_instant",
             "wifirssi",
@@ -1522,10 +1477,7 @@ MODEL_ATTRIBUTES = {
     2151: {  # RM3500ZB 20,8A, Zigbee
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
-            "total_kwh_count",
+            *USAGE_SENSORS,
             "water_temperature",
             "wattage",
             "wattage_instant",
@@ -1545,10 +1497,7 @@ MODEL_ATTRIBUTES = {
     2152: {  # RM3500WF 20,8A, Wi-Fi
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
-            "total_kwh_count",
+            *USAGE_SENSORS,
             "water_temperature",
             "wattage",
             "wattage_instant",
@@ -1608,10 +1557,7 @@ MODEL_ATTRIBUTES = {
     2506: {  # RM3250ZB, 50A, Zigbee
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
-            "total_kwh_count",
+            *USAGE_SENSORS,
             "wattage",
             "wattage_instant",
         ],
@@ -1636,10 +1582,7 @@ MODEL_ATTRIBUTES = {
     2600: {  # SP2600ZB
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
-            "total_kwh_count",
+            *USAGE_SENSORS,
             "wattage",
             "wattage_instant",
         ],
@@ -1662,10 +1605,7 @@ MODEL_ATTRIBUTES = {
     2610: {  # SP2610ZB
         "sensor": [
             ATTR_RSSI,
-            "daily_kwh_count",
-            "hourly_kwh_count",
-            "monthly_kwh_count",
-            "total_kwh_count",
+            *USAGE_SENSORS,
             "wattage",
             "wattage_instant",
         ],
@@ -1689,14 +1629,11 @@ MODEL_ATTRIBUTES = {
     3150: {  # VA4201WZ, VA4200WZ, VA4220WZ, VA4221WZ, VA4220WF, VA4221WF
         "sensor": [
             ATTR_RSSI,
+            *USAGE_SENSORS,
             "battery_level",
             "battery_voltage",
-            "daily_flow_count",
-            "hourly_flow_count",
-            "monthly_flow_count",
             "motor_position",
             "motor_target",
-            "total_flow_count",
         ],
         "number": [],
         "select": [],
@@ -1732,12 +1669,9 @@ MODEL_ATTRIBUTES = {
     3153: {  # VA4220ZB 2e gen
         "sensor": [
             ATTR_RSSI,
+            *USAGE_SENSORS,
             "battery_level",
             "battery_voltage",
-            "daily_flow_count",
-            "hourly_flow_count",
-            "monthly_flow_count",
-            "total_flow_count",
         ],
         "number": [],
         "select": [
@@ -1766,14 +1700,11 @@ MODEL_ATTRIBUTES = {
     3155: {  # ACT4221WF-M, ACT4220WF-M
         "sensor": [
             ATTR_RSSI,
+            *USAGE_SENSORS,
             "battery_level",
             "battery_voltage",
-            "daily_flow_count",
-            "hourly_flow_count",
-            "monthly_flow_count",
             "motor_position",
             "motor_target",
-            "total_flow_count",
         ],
         "number": [],
         "select": [
@@ -1802,12 +1733,9 @@ MODEL_ATTRIBUTES = {
     31532: {  # ACT4221ZB-M, ACT4220ZB-M
         "sensor": [
             ATTR_RSSI,
+            *USAGE_SENSORS,
             "battery_level",
             "battery_voltage",
-            "daily_flow_count",
-            "hourly_flow_count",
-            "monthly_flow_count",
-            "total_flow_count",
         ],
         "number": [],
         "select": [
@@ -2049,8 +1977,6 @@ EXPOSED_ATTRIBUTES = [
     "cool_setpoint_away",
     "current_humidity",
     "cycle_length",
-    "daily_flow_count",
-    "daily_kwh_count",
     "early_start",
     "emergency_heat_allowed",
     "extern_temperature",
@@ -2071,8 +1997,6 @@ EXPOSED_ATTRIBUTES = [
     "hc_second_display",
     "heater_temp_min",
     "heat_lockout_temp",
-    "hourly_flow_count",
-    "hourly_kwh_count",
     "icon_type",
     "input1_status",
     "input2_status",
@@ -2100,8 +2024,6 @@ EXPOSED_ATTRIBUTES = [
     "max_temp",
     "min_cool_temp",
     "min_temp",
-    "monthly_flow_count",
-    "monthly_kwh_count",
     "motor_position",
     "motor_target",
     "native_current_temperature",
@@ -2138,8 +2060,6 @@ EXPOSED_ATTRIBUTES = [
     "time_format",
     "timer",
     "timer2",
-    "total_flow_count",
-    "total_kwh_count",
     "valve_alert",
     "valve_status",
     "valve_temp_alert",
@@ -2155,6 +2075,7 @@ EXPOSED_ATTRIBUTES = [
     "whp_fan_speed",
     # Constants
     "model",
+    "have_stat",
     "is_color_wifi",
     "is_gen2",
     "is_HC_like",

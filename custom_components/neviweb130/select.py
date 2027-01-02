@@ -5,8 +5,9 @@ Support for Neviweb attributes select for devices connected via GT130 and Wi-Fi 
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Final
+from typing import Any, ClassVar, Final
 
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.config_entries import ConfigEntry
@@ -17,7 +18,13 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, FULL_MODEL, MODEL_ATTRIBUTES, RISKY_ATTRIBUTES
+from .const import (
+    DOMAIN,
+    FULL_MODEL,
+    MANUFACTURER,
+    MODEL_ATTRIBUTES,
+    RISKY_ATTRIBUTES,
+)
 from .coordinator import Neviweb130Client, Neviweb130Coordinator
 from .helpers import NamingHelper, create_risky_issue
 from .schema import (
@@ -322,9 +329,9 @@ SELECT_TYPES: Final[tuple[Neviweb130SelectEntityDescription, ...]] = (
 )
 
 
-def get_attributes_for_model(model):
+def get_attributes_for_model(model: int, sku: str | None = None) -> list[str]:
     """Select entity attributes specific for this model."""
-    result = MODEL_ATTRIBUTES.get(model, {}).get("select", [])
+    result = list(MODEL_ATTRIBUTES.get(int(model), {}).get("select", []))
     _LOGGER.debug("Select entities found for model %s = %s", model, result)
     return result
 
@@ -351,6 +358,7 @@ def create_attribute_selects(hass, entry, data, coordinator, device_registry):
 
         for device_info in gateway_data:
             model = device_info["signature"]["model"]
+            sku = device_info.get("sku")
             if model not in FULL_MODEL:
                 continue
 
@@ -358,18 +366,19 @@ def create_attribute_selects(hass, entry, data, coordinator, device_registry):
             if device_id not in coordinator.data:
                 _LOGGER.debug("Device %s coordinator.data not yet initialized", device_id)
 
-            device_platform = naming.get_device_platform(int(model))
+            device_platform = naming.get_device_platform(model)
             device_name = naming.device_name(device_platform, index, device_info)
             device_entry = device_registry.async_get_or_create(
                 config_entry_id=entry.entry_id,
                 identifiers={(DOMAIN, device_id)},
-                manufacturer="claudegel",
+                manufacturer=MANUFACTURER,
                 name=device_name,
-                model=str(model),
+                model=device_info.get("sku") or str(model),
+                model_id=str(model),
                 sw_version="{major}.{middle}.{minor}".format(**device_info["signature"]["softVersion"]),
             )
 
-            attributes_name = get_attributes_for_model(model)
+            attributes_name = get_attributes_for_model(model, sku)
             for attribute in attributes_name:
                 for desc in SELECT_TYPES:
                     if desc.key == attribute:
@@ -380,12 +389,12 @@ def create_attribute_selects(hass, entry, data, coordinator, device_registry):
                                 device_name=device_name,
                                 attribute=attribute,
                                 device_id=device_id,
-                                attr_info={
-                                    "identifiers": device_entry.identifiers,
-                                    "name": device_entry.name,
-                                    "manufacturer": device_entry.manufacturer,
-                                    "model": device_entry.model,
-                                },
+                                attr_info=DeviceInfo(
+                                    identifiers=device_entry.identifiers,
+                                    name=device_entry.name,
+                                    manufacturer=device_entry.manufacturer,
+                                    model=device_entry.model,
+                                ),
                                 coordinator=coordinator,
                                 entity_description=desc,
                                 entry=entry,
@@ -424,11 +433,19 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
     _attr_should_poll = True
     _attr_entity_category = EntityCategory.CONFIG
 
-    _ATTRIBUTE_METHODS = {
+    _client: Any
+    _id: str
+
+    _ATTRIBUTE_METHODS: ClassVar[
+        dict[
+            str,
+            Callable[[Neviweb130DeviceAttributeSelect, str], Awaitable[bool]],
+        ]
+    ] = {
         "aux_cycle_length": lambda self, option: self._client.async_set_aux_cycle_output(self._id, option),
         "backlight": lambda self, option: self._client.async_set_backlight(self._id, option, self.is_wifi, self.model),
         "batt_type": lambda self, option: self._client.async_set_battery_type(self._id, option),
-        "controlled_device": lambda self, option: self._clientasync_set_controlled_device(self._id, option),
+        "controlled_device": lambda self, option: self._client.async_set_controlled_device(self._id, option),
         "cycle_length": lambda self, option: self._client.async_set_cycle_output(self._id, option, self.is_HC),
         "early_start": lambda self, option: self._client.async_set_early_start(self._id, option),
         "flowmeter_timer": lambda self, option: self._client.async_set_flow_alarm_timer(self._id, option),
@@ -492,6 +509,10 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
         self._device_id = device_id
         self._attribute = attribute
         self._attr_unique_id = f"{entry.entry_id}_{self._device_id}_{entity_description.key}"
+        self._attr_extra_state_attributes = {
+            "unique_id": self._attr_unique_id,
+            "device_id": self._device_id,
+        }
         self._attr_device_info = attr_info
         self._current_option: str | None = None
         self.entity_description = entity_description
@@ -499,11 +520,6 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
         self._attr_translation_key = entity_description.translation_key
         if entity_description.options is not None:
             self._attr_options = entity_description.options
-
-    @property
-    def unique_id(self):
-        """Return a unique ID."""
-        return self._attr_unique_id
 
     @property
     def model(self) -> str | None:
@@ -561,8 +577,7 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
 
             if value not in self.options:
                 _LOGGER.warning(
-                    "Invalid select value '%s' received for %s (%s). "
-                    "Valid options are: %s",
+                    "Invalid select value '%s' received for %s (%s). Valid options are: %s",
                     value,
                     self.entity_id,
                     self._attribute,
@@ -579,11 +594,6 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
                 self._id,
             )
             return None
-
-    @property
-    def extra_state_attributes(self):
-        """Return the state attributes of the select."""
-        return {"device_id": self._attr_unique_id}
 
     async def async_select_option(self, option: str) -> None:
         """Change the selected select option if Neviweb accepts it."""

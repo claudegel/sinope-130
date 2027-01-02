@@ -5,8 +5,9 @@ Support for Neviweb attributes binary sensors for devices connected via GT130 an
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Final
+from typing import Final
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
@@ -21,7 +22,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, FULL_MODEL, MODEL_ATTRIBUTES, SIGNAL_EVENTS_CHANGED
+from .const import DOMAIN, FULL_MODEL, MANUFACTURER, MODEL_ATTRIBUTES, SIGNAL_EVENTS_CHANGED
 from .coordinator import Neviweb130Coordinator
 from .helpers import NamingHelper
 
@@ -250,9 +251,10 @@ def create_attribute_binary_sensors(hass, entry, data, coordinator, device_regis
             device_entry = device_registry.async_get_or_create(
                 config_entry_id=entry.entry_id,
                 identifiers={(DOMAIN, device_id)},
-                manufacturer="claudegel",
+                manufacturer=MANUFACTURER,
                 name=device_name,
-                model=str(model),
+                model=device_info.get("sku") or str(model),
+                model_id=str(model),
                 sw_version="{major}.{middle}.{minor}".format(**device_info["signature"]["softVersion"]),
             )
 
@@ -267,12 +269,12 @@ def create_attribute_binary_sensors(hass, entry, data, coordinator, device_regis
                                 device_name=device_name,
                                 attribute=attribute,
                                 device_id=device_id,
-                                attr_info={
-                                    "identifiers": device_entry.identifiers,
-                                    "name": device_entry.name,
-                                    "manufacturer": device_entry.manufacturer,
-                                    "model": device_entry.model,
-                                },
+                                attr_info=DeviceInfo(
+                                    identifiers=device_entry.identifiers,
+                                    name=device_entry.name,
+                                    manufacturer=device_entry.manufacturer,
+                                    model=device_entry.model,
+                                ),
                                 coordinator=coordinator,
                                 entity_description=desc,
                                 entry=entry,
@@ -333,26 +335,29 @@ class Neviweb130DeviceAttributeBinarySensor(CoordinatorEntity[Neviweb130Coordina
         self._device_id = device_id
         self._attribute = attribute
         self._attr_unique_id = f"{entry.entry_id}_{self._device_id}_{entity_description.key}"
+        self._attr_extra_state_attributes = {
+            "unique_id": self._attr_unique_id,
+            "device_id": self._device_id,
+        }
         self._attr_device_info = attr_info
         self._attr_translation_key = entity_description.translation_key
         self._attr_device_class = entity_description.device_class
         self._attr_entity_category = entity_description.entity_category
 
     @property
-    def unique_id(self):
-        """Return a unique ID."""
-        return self._attr_unique_id
-
-    @property
     def icon(self) -> str | None:
         """Return the icon to use in the frontend, if any."""
+        is_on = self.is_on
+
+        if is_on is None:
+            return super().icon
 
         # Priority to icon_fn if defined
         if self.entity_description.icon_fn:
             try:
                 device_obj = self.coordinator.data.get(self._id)
-                return self.entity_description.icon_fn(self.is_on, device_obj, self._attribute)
-            except Exception as exc:
+                return self.entity_description.icon_fn(is_on, device_obj, self._attribute)
+            except Exception as exc:  # noqa: BLE001
                 _LOGGER.warning("icon_fn error for %s: %s", self._attr_unique_id, exc)
 
         # Fallback to Get icons from entity description
@@ -363,16 +368,16 @@ class Neviweb130DeviceAttributeBinarySensor(CoordinatorEntity[Neviweb130Coordina
             # Fallback to default icon
             return super().icon
 
-        return on_icon if self.is_on else off_icon
+        return on_icon if is_on else off_icon
 
     @property
-    def is_on(self):
+    def is_on(self) -> bool | None:
         """Return true if the binary sensor is on."""
         device_obj = self.coordinator.data.get(self._id)
         if device_obj and self.entity_description.is_on_fn:
             try:
                 return self.entity_description.is_on_fn(device_obj, self._attribute)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 _LOGGER.error(
                     "Error evaluating is_on for %s: %s",
                     self._attr_unique_id,
@@ -386,8 +391,3 @@ class Neviweb130DeviceAttributeBinarySensor(CoordinatorEntity[Neviweb130Coordina
             self._id,
         )
         return None
-
-    @property
-    def extra_state_attributes(self):
-        """Return the state attributes of the sensor."""
-        return {"device_id": self._attr_unique_id}

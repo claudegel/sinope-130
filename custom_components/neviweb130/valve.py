@@ -28,11 +28,11 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Mapping
 from enum import StrEnum
 from threading import Lock
-from typing import Any, Mapping, cast, override
+from typing import Any, cast, override
 
-import homeassistant.util.dt as dt_util
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.components.valve import ValveDeviceClass, ValveEntity, ValveEntityFeature
@@ -83,6 +83,7 @@ from .const import (
     ATTR_WIFI,
     DOMAIN,
     ICON_URL,
+    MANUFACTURER,
     MODE_AUTO,
     MODE_MANUAL,
     MODE_OFF,
@@ -97,15 +98,14 @@ from .const import (
     STATE_VALVE_STATUS,
     VERSION,
 )
-from .devices import save_devices
 from .helpers import (
     NamingHelper,
     async_notify_critical,
     async_notify_once_or_update,
     async_safe_get_device_attributes,
+    async_update_device_energy_stats,
     file_exists,
     ignore_early_update,
-    safe_number,
     translate_error,
 )
 from .schema import (
@@ -124,8 +124,6 @@ from .schema import (
 _LOGGER = logging.getLogger(__name__)
 
 SNOOZE_TIME = 1200
-ZIGBEE_STAT_DIVISOR = 1
-WIFI_STAT_DIVISOR = 1000
 
 SUPPORT_FLAGS = ValveEntityFeature.OPEN | ValveEntityFeature.CLOSE
 
@@ -174,8 +172,6 @@ async def async_setup_entry(
     """Set up the Neviweb130 valve."""
     data = hass.data[DOMAIN][entry.entry_id]
 
-    data["conf_dir"] = hass.data[DOMAIN]["conf_dir"]
-    data["device_dict"] = hass.data[DOMAIN]["device_dict"]
     config_prefix = data["prefix"]
 
     if "neviweb130_client" not in data:
@@ -212,8 +208,9 @@ async def async_setup_entry(
                             config_entry_id=entry.entry_id,
                             identifiers={(DOMAIN, str(device_info["id"]))},
                             name=device_name,
-                            manufacturer="claudegel",
-                            model=str(device_info["signature"]["model"]),
+                            manufacturer=MANUFACTURER,
+                            model=device_info.get("sku") or str(device_info["signature"]["model"]),
+                            model_id=str(device_info["signature"]["model"]),
                             sw_version=device_firmware,
                         )
 
@@ -509,14 +506,6 @@ def trigger_close(action, alarm):
             return "No action"
 
 
-def L_2_sqm(value):
-    """Convert liters valuer to cubic meter for water flow stat."""
-    if value is not None:
-        return round(value / 1000, 5)
-    else:
-        return None
-
-
 def model_to_HA(value):
     if value == 4546:
         return "FS4220"
@@ -528,42 +517,6 @@ def model_to_HA(value):
         return "No flow"
 
 
-def retrieve_data(id, device_dict, data) -> int | None:
-    """Retrieve device stat data from device_dict."""
-    device_data = device_dict.get(id)
-    if device_data:
-        _LOGGER.debug("Retrieve consumption data for id=%s data=%s", id, device_data)
-        return device_data[data]  # 1 ou 2
-    else:
-        # Set defaults if device not found
-        _LOGGER.debug("Retrieve data for %s not found", id)
-        return 0 if data == 1 else None
-
-
-async def save_data(id, device_dict, data, mark, conf_dir):
-    """Save stat data for one device in the device_dict."""
-    entry = device_dict.get(id)
-    if entry is None or not isinstance(entry, list) or len(entry) < 3:
-        _LOGGER.warning(f"Invalid entry for {id}: {entry}")
-        return
-    _LOGGER.debug(f"Device {id} data before update: {entry}")
-    entry[1] = data
-    entry[2] = mark
-    await save_devices(conf_dir, device_dict)
-    _LOGGER.debug(f"Device {id} data updated: {entry}")
-
-
-async def async_add_data(conf_dir, device_dict, id, data, mark):
-    """Add new device stat data in the device_dict."""
-    if id in device_dict:
-        _LOGGER.debug("Device already exist in device_dict %s", id)
-        await save_data(id, device_dict, data, mark, conf_dir)
-        return
-    device_dict[id] = [id, data, mark]
-    await save_devices(conf_dir, device_dict)  # Persist changes
-    _LOGGER.debug("Data added for %s", id)
-
-
 class Neviweb130Valve(CoordinatorEntity, ValveEntity):
     """Implementation of a Neviweb VA4200ZB valve."""
 
@@ -571,15 +524,13 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         """Initialize."""
         super().__init__(coordinator)
         _LOGGER.debug("Setting up %s: %s", name, device_info)
-        self._conf_dir = data["conf_dir"]
-        self._device_dict = data["device_dict"]
+        self._stats_store = data.get("stats_store") or coordinator.hass.data[DOMAIN]["stats_store"]
         self._device = device_info
         self._name = name
         self._sku = sku
         self._firmware = firmware
         self._family = str(family)
         self._client = data["neviweb130_client"]
-        self._stat_interval = data["stat_interval"]
         self._notify = data["notify"]
         self._prefix = data["prefix"]
         self._entry = entry
@@ -603,8 +554,7 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         self._battery_alert: bool = False
         self._battery_status = None
         self._battery_voltage = 0
-        self._daily_kwh_count: float = 0.0
-        self._energy_stat_time = time.time() - 1500
+        initial_stats = self._stats_store.get_device(self._id)
         self._flowmeter_alarm_length = None
         self._flowmeter_alert_delay: str | None = None
         self._flowmeter_model: str | None = None
@@ -613,14 +563,9 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         self._flowmeter_opt_alarm = None
         self._flowmeter_threshold = None
         self._flowmeter_timer = None
-        self._hour_kwh: float = 0.0
-        self._hourly_kwh_count: float = 0.0
+        self._have_stat: bool = False
         self._last_valve_change: float | None = None
-        raw_mark = retrieve_data(self._id, self._device_dict, 2)
-        self._mark: str | float | int | None = raw_mark
-        self._marker: str | float | None = None
-        self._month_kwh: float = 0.0
-        self._monthly_kwh_count: float = 0.0
+        self._mark: str | None = initial_stats["marker"]
         self._motor_position = None
         self._motor_target = None
         self._onoff = None
@@ -632,16 +577,15 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         self._stm8Error_motorLimit = False
         self._stm8Error_motorPosition = False
         self._temp_alert: bool = False
-        self._today_kwh: float = 0.0
-        self._total_kwh_count: float = float(retrieve_data(self._id, self._device_dict, 1) or 0.0)
         self._valve_status: str | None = None
         self._water_leak_status: str | None = None
 
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, self._id)},
             name=self._name,
-            manufacturer="claudegel",
-            model=self._device_model,
+            manufacturer=MANUFACTURER,
+            model=self._sku or self._device_model,
+            model_id=self._device_model,
             sw_version=self._firmware,
             hw_version=self._hard_rev,
             serial_number=self._identifier,
@@ -864,28 +808,9 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         return None
 
     @property
-    def total_flow_count(self):
-        if self._total_kwh_count is not None:
-            return self._total_kwh_count
-        return None
-
-    @property
-    def monthly_flow_count(self):
-        if self._monthly_kwh_count is not None:
-            return self._monthly_kwh_count
-        return None
-
-    @property
-    def daily_flow_count(self):
-        if self._daily_kwh_count is not None:
-            return self._daily_kwh_count
-        return None
-
-    @property
-    def hourly_flow_count(self):
-        if self._hourly_kwh_count is not None:
-            return self._hourly_kwh_count
-        return None
+    def have_stat(self) -> bool:
+        """Return True if device have energy statistic from Neviweb."""
+        return self._have_stat
 
     @property
     def flowmeter_timer(self):
@@ -1111,110 +1036,25 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
             # Refresh via coordinator
             await self.coordinator.async_request_refresh()
 
-    async def async_do_stat(self, start):
-        """Get device flow statistic."""
-        divisor = WIFI_STAT_DIVISOR if self._is_wifi else ZIGBEE_STAT_DIVISOR
-        if self._flowmeter_multiplier != 0:
-            if start - self._energy_stat_time > self._stat_interval and self._energy_stat_time != 0:
-                today = dt_util.utcnow().date()
-                current_month = today.month
-                device_monthly_stats = await self._client.async_get_device_monthly_stats(self._id, False)
-                # _LOGGER.debug("%s device_monthly_stats = %s", self._name, device_monthly_stats)
-                if device_monthly_stats is not None and len(device_monthly_stats) > 1:
-                    n = len(device_monthly_stats)
-                    monthly_kwh_count = 0.0
-                    k = 0
-                    while k < n:
-                        monthly_kwh_count += safe_number(device_monthly_stats[k]["period"]) / divisor
-                        k += 1
-                    self._monthly_kwh_count = round(monthly_kwh_count, 2)
-                    self._month_kwh = round(safe_number(device_monthly_stats[n - 1]["period"]), 2) / divisor
-                    dt_month = dt_util.parse_datetime(device_monthly_stats[n - 1]["date"])
-                    if dt_month is not None:
-                        dt_month = dt_util.as_local(dt_month)
-                        _LOGGER.debug("stat month = %s", dt_month.month)
-                    else:
-                        _LOGGER.debug("stat month = unknown (invalid date from Neviweb)")
-                else:
-                    self._month_kwh = 0.0
-                    msg = await translate_error(self.hass, "no_stat", param="monthly", name=self._name)
-                    _LOGGER.warning(msg)
-                device_daily_stats = await self._client.async_get_device_daily_stats(self._id, False)
-                # _LOGGER.debug("%s device_daily_stats = %s", self._name, device_daily_stats)
-                if device_daily_stats is not None and len(device_daily_stats) > 1:
-                    n = len(device_daily_stats)
-                    daily_kwh_count = 0.0
-                    k = 0
-                    while k < n:
-                        dt = dt_util.parse_datetime(device_daily_stats[k]["date"])
-                        if dt and dt_util.as_utc(dt).month == current_month:
-                            daily_kwh_count += safe_number(device_daily_stats[k]["period"]) / divisor
-                        k += 1
-                    self._daily_kwh_count = round(daily_kwh_count, 2)
-                    self._today_kwh = round(safe_number(device_daily_stats[n - 1]["period"]), 2) / divisor
-                    dt_day = dt_util.parse_datetime(device_daily_stats[n - 1]["date"])
-                    if dt_day is not None:
-                        dt_day = dt_util.as_local(dt_day)
-                        _LOGGER.debug("stat day = %s", dt_day.day)
-                    else:
-                        _LOGGER.debug("stat day = unknown (invalid date from Neviweb)")
-                else:
-                    self._today_kwh = 0.0
-                    msg = await translate_error(self.hass, "no_stat", param="daily", name=self._name)
-                    _LOGGER.warning(msg)
-                device_hourly_stats = await self._client.async_get_device_hourly_stats(self._id, False)
-                # _LOGGER.debug("%s device_hourly_stats = %s", self._name, device_hourly_stats)
-                if device_hourly_stats is not None and len(device_hourly_stats) > 1:
-                    n = len(device_hourly_stats)
-                    hourly_kwh_count = 0.0
-                    k = 0
-                    while k < n:
-                        dt = dt_util.parse_datetime(device_hourly_stats[k]["date"])
-                        if dt and dt_util.as_utc(dt).date() == today:
-                            hourly_kwh_count += safe_number(device_hourly_stats[k]["period"]) / divisor
-                        k += 1
-                    self._hourly_kwh_count = round(hourly_kwh_count, 2)
-                    self._hour_kwh = round(safe_number(device_hourly_stats[n - 1]["period"]), 2) / divisor
-                    self._marker = device_hourly_stats[n - 1]["date"]
-                    dt_hour = dt_util.parse_datetime(device_hourly_stats[n - 1]["date"])
-                    if dt_hour is not None:
-                        dt_hour = dt_util.as_local(dt_hour)
-                        _LOGGER.debug("stat hour = %s", dt_hour.hour)
-                    else:
-                        _LOGGER.debug("stat hour = unknown (invalid date from Neviweb)")
-                else:
-                    self._hour_kwh = 0.0
-                    msg = await translate_error(self.hass, "no_stat", param="hourly", name=self._name)
-                    _LOGGER.warning(msg)
-                if self._total_kwh_count == 0.0:
-                    self._total_kwh_count = round(
-                        self._monthly_kwh_count + self._daily_kwh_count + self._hourly_kwh_count,
-                        3,
-                    )
-                    await async_add_data(
-                        self._conf_dir,
-                        self._device_dict,
-                        self._id,
-                        self._total_kwh_count,
-                        self._marker,
-                    )
-                    self._mark = self._marker
-                else:
-                    if self._marker != self._mark:
-                        self._total_kwh_count += round(self._hour_kwh, 3)
-                        await save_data(
-                            self._id, self._device_dict, self._total_kwh_count, self._marker, self._conf_dir
-                        )
-                        self._mark = self._marker
-                _LOGGER.debug("Device dict updated: %s", self._device_dict)
-                self.async_write_ha_state()
-                self._energy_stat_time = time.time()
-            if self._energy_stat_time == 0:
-                self._energy_stat_time = start
-        else:
-            self._hour_kwh = 0.0
-            self._today_kwh = 0.0
-            self._month_kwh = 0.0
+    async def async_do_stat(self) -> None:
+        """Get device energy statistic (triggered sequentially at HH:10)."""
+        if not self._have_stat:
+            return
+
+        stats = await async_update_device_energy_stats(
+            hass=self.hass,
+            stats_store=self._stats_store,
+            client=self._client,
+            device_id=self._id,
+            device_name=self._name,
+            sku=self._sku,
+            is_hc=False,
+            is_water=True,
+        )
+
+        self._mark = stats["marker"]
+
+        self.async_write_ha_state()
 
     async def async_log_error(self, error_data):
         """Send error message to LOG."""
@@ -1324,7 +1164,7 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         elif error_data == "DVCUNVLB":
             msg = await translate_error(self.hass, "update_stopped", name=self._name, id=self._id, sku=self._sku)
             if self._notify == "logging" or self._notify == "both":
-                _LOGGER.warning("%s:", error_data, msg)
+                _LOGGER.warning(msg)
                 _LOGGER.warning(
                     "You can re-activate device %s with "
                     + "service.neviweb130_set_activation or wait 20 minutes "
@@ -1455,7 +1295,12 @@ class Neviweb130WifiValve(Neviweb130Valve):
                         self._valve_status = STATE_VALVE_STATUS if self._valve_info_status == "opened" else "closed"
                     else:
                         motor_pos = device_data.get(ATTR_MOTOR_POS)
-                        if not ignore_early_update(self._name, self._last_valve_change, ATTR_MOTOR_POS, motor_pos):
+                        if motor_pos is not None and not ignore_early_update(
+                            self._name,
+                            self._last_valve_change,
+                            ATTR_MOTOR_POS,
+                            motor_pos,
+                        ):
                             self._valve_status = STATE_VALVE_STATUS if motor_pos == 100 else "closed"
                     self._onoff = "on" if self._valve_status == STATE_VALVE_STATUS else MODE_OFF
                     self._temp_alert = device_data[ATTR_TEMP_ALARM]
@@ -1536,6 +1381,11 @@ class Neviweb130WifiValve(Neviweb130Valve):
                     else:
                         closure = device_data.get(ATTR_VALVE_CLOSURE, {})
                         self._valve_closure = closure.get("source", self._valve_closure)
+                    if self._flowmeter_multiplier not in (None, 0) and not self._have_stat:
+                        self._have_stat = True
+                        scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
+                        if scheduler:
+                            scheduler.register_entity(self)
 
                 else:
                     _LOGGER.warning(
@@ -1545,7 +1395,7 @@ class Neviweb130WifiValve(Neviweb130Valve):
                     )
             else:
                 await self.async_log_error(device_data["error"]["code"])
-            await self.async_do_stat(start)
+
         else:
             if time.time() - self._snooze > SNOOZE_TIME:
                 self._active = True
@@ -1605,13 +1455,6 @@ class Neviweb130WifiValve(Neviweb130Valve):
                     "flow_meter_divisor": self._flowmeter_divisor,
                     "flow_meter_model": self._flowmeter_model,
                     "occupancy_sensor_delay": neviweb_to_ha_delay(self._occupancy_delay),
-                    "total_flow_count": L_2_sqm(self._total_kwh_count),
-                    "monthly_flow_count": L_2_sqm(self._monthly_kwh_count),
-                    "daily_flow_count": L_2_sqm(self._daily_kwh_count),
-                    "hourly_flow_count": L_2_sqm(self._hourly_kwh_count),
-                    "hourly_flow": L_2_sqm(self._hour_kwh),
-                    "daily_flow": L_2_sqm(self._today_kwh),
-                    "monthly_flow": L_2_sqm(self._month_kwh),
                     "last_flow_stat_update": self._mark,
                     "rssi": self._rssi,
                 }
@@ -1787,6 +1630,11 @@ class Neviweb130MeshValve(Neviweb130Valve):
                     self._batt_status_normal = device_data.get(ATTR_BATT_STATUS_NORMAL, self._batt_status_normal)
                     self._rssi = device_data.get(ATTR_RSSI, self._rssi)
                     self._flowmeter_enabled = device_data.get(ATTR_FLOW_ENABLED, self._flowmeter_enabled)
+                    if self._flowmeter_multiplier not in (None, 0) and not self._have_stat:
+                        self._have_stat = True
+                        scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
+                        if scheduler:
+                            scheduler.register_entity(self)
                     if (
                         ATTR_ERROR_CODE_SET1 in device_data
                         and device_data[ATTR_ERROR_CODE_SET1]
@@ -1823,7 +1671,7 @@ class Neviweb130MeshValve(Neviweb130Valve):
                     )
             else:
                 await self.async_log_error(device_data["error"]["code"])
-            await self.async_do_stat(start)
+
         else:
             if time.time() - self._snooze > SNOOZE_TIME:
                 self._active = True
@@ -1871,13 +1719,6 @@ class Neviweb130MeshValve(Neviweb130Valve):
                 "flowmeter_enabled": self._flowmeter_enabled,
                 "water_leak_status": self._water_leak_status,
                 "battery_alert": alert_to_text(self._battery_alert, "bat"),
-                "total_flow_count": L_2_sqm(self._total_kwh_count),
-                "monthly_flow_count": L_2_sqm(self._monthly_kwh_count),
-                "daily_flow_count": L_2_sqm(self._daily_kwh_count),
-                "hourly_flow_count": L_2_sqm(self._hourly_kwh_count),
-                "hourly_flow": L_2_sqm(self._hour_kwh),
-                "daily_flow": L_2_sqm(self._today_kwh),
-                "monthly_flow": L_2_sqm(self._month_kwh),
                 "last_flow_stat_update": self._mark,
                 "rssi": self._rssi,
                 "sku": self._sku,
@@ -2034,6 +1875,11 @@ class Neviweb130WifiMeshValve(Neviweb130Valve):
                     self._flow_alarm_2 = device_data.get(ATTR_FLOW_ALARM2, self._flow_alarm_2)
                     self._temp_action_low = device_data.get(ATTR_TEMP_ACTION_LOW, self._temp_action_low)
                     self._batt_action_low = device_data.get(ATTR_BATT_ACTION_LOW, self._batt_action_low)
+                    if self._flowmeter_multiplier not in (None, 0) and not self._have_stat:
+                        self._have_stat = True
+                        scheduler = self.hass.data.get(DOMAIN, {}).get("stats_scheduler")
+                        if scheduler:
+                            scheduler.register_entity(self)
 
                 else:
                     _LOGGER.warning(
@@ -2094,13 +1940,6 @@ class Neviweb130WifiMeshValve(Neviweb130Valve):
                 "flow_meter_alarm_length": self._flowmeter_alarm_length,
                 "flowmeter_options": trigger_close(self._flowmeter_opt_action, self._flowmeter_opt_alarm),
                 "water_leak_status": self._water_leak_status,
-                "total_flow_count": L_2_sqm(self._total_kwh_count),
-                "monthly_flow_count": L_2_sqm(self._monthly_kwh_count),
-                "daily_flow_count": L_2_sqm(self._daily_kwh_count),
-                "hourly_flow_count": L_2_sqm(self._hourly_kwh_count),
-                "hourly_flow": L_2_sqm(self._hour_kwh),
-                "daily_flow": L_2_sqm(self._today_kwh),
-                "monthly_flow": L_2_sqm(self._month_kwh),
                 "last_flow_stat_update": self._mark,
                 "sku": self._sku,
                 "device_model": self._device_model,

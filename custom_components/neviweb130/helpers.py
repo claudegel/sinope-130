@@ -4,20 +4,24 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+import json
 import logging
 import os
 import shutil
 import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any, Callable, Mapping
+from typing import Any
 
 from aiohttp import ClientError
 from homeassistant.components.persistent_notification import DOMAIN as PN_DOMAIN
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntityDescription, SensorStateClass
 from homeassistant.const import UnitOfTime
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.entity_registry import RegistryEntryHider
 from homeassistant.helpers.issue_registry import IssueSeverity, async_create_issue
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.translation import async_get_translations
@@ -38,6 +42,8 @@ from .const import (
     VALVE_MODEL,
     VERSION,
 )
+from .devices import NeviwebDeviceStatsStore
+from .energy_records import EnergyRecords
 from .exceptions import NeviwebUnsupportedAttributeError, SilentAttributeIgnoreError
 
 _LOGGER = logging.getLogger(__name__)
@@ -292,8 +298,8 @@ def debug_coordinator(coordinator, device_id=None, device_name=None):
         value = getattr(coordinator, attr, "<inconnu>")
         try:
             _LOGGER.debug("%s: %s", attr, value)
-        except Exception as e:
-            _LOGGER.warning("Can't show %s: %s", attr, e)
+        except Exception:
+            _LOGGER.exception("Can't show %s", attr)
 
     _LOGGER.debug("Coordinator data (data):")
     for dev_id, dev_obj in coordinator.data.items():
@@ -373,6 +379,67 @@ def build_update_summary(installed: str, latest: str, notes: str) -> str:
         f"{compare_link}\n\n"
         f"### Version Notes\n{notes}"
     )
+
+
+# Where Marketplace keeps the repositories it tracks: the built-in Marketplace first, then the legacy HACS custom
+# integration. The built-in one adopts and deletes the HACS file, so only one of them is normally present.
+MARKETPLACE_REPOSITORIES_STORES = ("marketplace.repositories", "hacs.repositories")
+
+
+def is_installed_by_marketplace(hass: HomeAssistant) -> bool:
+    """Return True if Marketplace (built-in, or the legacy HACS) manages this integration.
+
+    Blocking: call from the executor.
+    """
+    for store in MARKETPLACE_REPOSITORIES_STORES:
+        path = hass.config.path(".storage", store)
+        try:
+            with open(path, encoding="utf-8") as file:
+                repositories = json.load(file).get("data", {})
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError, AttributeError) as err:
+            _LOGGER.debug("Could not read %s: %s", path, err)
+            return False
+
+        if not isinstance(repositories, dict):
+            return False
+        return any(
+            isinstance(repository, dict)
+            and repository.get("category") == "integration"
+            and repository.get("domain") == DOMAIN
+            and repository.get("installed")
+            for repository in repositories.values()
+        )
+    return False
+
+
+@callback
+def set_marketplace_updater(hass: HomeAssistant, state: bool) -> None:
+    """Show or hide the Marketplace updater for neviweb130."""
+    entity_registry = er.async_get(hass)
+
+    entity_id = "update.sinope_neviweb130_update"
+    entry = entity_registry.async_get(entity_id)
+
+    if entry is not None:
+        hidden_by = None if state else RegistryEntryHider.USER
+
+        entity_registry.async_update_entity(
+            entity_id,
+            hidden_by=hidden_by,
+        )
+
+        _LOGGER.info(
+            "Marketplace updater entity '%s' hidden_by set to %s",
+            entity_id,
+            hidden_by,
+        )
+    else:
+        _LOGGER.warning(
+            "Marketplace updater entity '%s' not found in entity registry",
+            entity_id,
+        )
 
 
 # ─────────────────────────────────────────────
@@ -469,12 +536,6 @@ def normalize_yaml_config(yaml_config: dict) -> tuple[list[dict], dict, bool]:
     if not (300 <= scan <= 600):
         raise HomeAssistantError(
             f"Neviweb130 YAML import error: scan_interval must be between 300 and 600 seconds (got {scan})."
-        )
-
-    # --- Validation stat_interval ---
-    if not (1000 <= stat <= 2000):
-        raise HomeAssistantError(
-            f"Neviweb130 YAML import error: stat_interval must be between 1000 and 2000 seconds (got {stat})."
         )
 
     # --- Validation notify ---
@@ -575,7 +636,6 @@ async def async_notify_once_or_update(
         title=title,
         notification_id=notification_id,
     )
-    return
 
 
 async def async_notify_throttled(
@@ -793,7 +853,7 @@ class Neviweb130SensorEntityDescription(SensorEntityDescription):
     value_fn: Callable[[Any], Any] | None = None
     signal: str = ""
     icon: str | None = None
-    state_class: str | None = "measurement"
+    state_class: SensorStateClass | None = SensorStateClass.MEASUREMENT
     device_class: SensorDeviceClass | None = None
     native_unit_of_measurement: str | None = None
     unit_class: str | None = None
@@ -849,7 +909,7 @@ def update_runtime_stats(obj, device_stats: dict, modes: dict[str, str], prefix:
 
             # Convert timestamp UTC → local
             ts_utc = datetime.datetime.strptime(last_entry["timestamp"], "%Y-%m-%d %H:%M:%S").replace(
-                tzinfo=datetime.timezone.utc
+                tzinfo=datetime.UTC
             )
             ts_local = dt_util.as_local(ts_utc)
 
@@ -1077,7 +1137,7 @@ async def async_apply_device_update(
             await _async_report_service_failure(entity, service_name, translated, critical)
             return False
 
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001
         # Cas 2 : Python or API error exception
         translated = await translate_neviweb_error(entity, err)
         await _async_report_service_failure(entity, service_name, translated, critical)
@@ -1384,7 +1444,7 @@ def ignore_early_update(
     name: str,
     last_change: float | None,
     attrib: str,
-    data: float | int | str | bool,
+    data: float | str | bool,
 ) -> bool:
     """Return True if attribute update should be ignored because update is too early."""
 
@@ -1427,3 +1487,118 @@ def ignore_early_update(
 #    "Neviweb130 - Erreur critique",  # Title
 #    "neviweb130_connection_error"  # id
 # )
+
+
+# ─────────────────────────────────────────────
+# Energy statistics scheduler, calculation & Recorder sync
+# ─────────────────────────────────────────────
+
+
+class NeviwebStatsScheduler:
+    """Execute hourly energy stats sequentially across all platforms without bursting."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        stats_store: NeviwebDeviceStatsStore,
+        request_counter: DailyRequestCounter | None = None,
+        request_limit: int = 30000,
+        delay_between_devices: float = 1.5,
+    ) -> None:
+        self.hass = hass
+        self.stats_store = stats_store
+        self.request_counter = request_counter
+        self.request_limit = request_limit
+        self.delay_between_devices = delay_between_devices
+        self._registered_entities: list[Any] = []
+        self._lock = asyncio.Lock()
+
+    def register_entity(self, entity: Any) -> None:
+        """Register an entity with have_stat=True."""
+        if entity not in self._registered_entities:
+            self._registered_entities.append(entity)
+
+    def unregister_entity(self, entity: Any) -> None:
+        """Unregister an entity on removal."""
+        if entity in self._registered_entities:
+            self._registered_entities.remove(entity)
+
+    async def async_run_all(self) -> None:
+        """Run async_do_stat() one device at a time with pacing."""
+        async with self._lock:
+            safe_threshold = int(self.request_limit * 0.90)
+            if self.request_counter and self.request_counter.get_count() >= safe_threshold:
+                _LOGGER.warning(
+                    "Skipping hourly stats cycle to preserve Neviweb API quota (%s/%s)",
+                    self.request_counter.get_count(),
+                    self.request_limit,
+                )
+                return
+
+            entities = [e for e in self._registered_entities if getattr(e, "_have_stat", False)]
+            _LOGGER.debug("Starting sequential hourly stats update for %d devices", len(entities))
+
+            for idx, entity in enumerate(entities):
+                try:
+                    await entity.async_do_stat()
+                except Exception:
+                    _LOGGER.exception(
+                        "Error updating energy stats for %s",
+                        getattr(entity, "_name", "unknown"),
+                    )
+
+                if idx < len(entities) - 1:
+                    await asyncio.sleep(self.delay_between_devices)
+
+            coordinators = set()
+
+            for entity in entities:
+                coord = getattr(entity, "coordinator", None)
+                if coord is not None:
+                    coordinators.add(coord)
+
+            for coord in coordinators:
+                if coord.data is not None:
+                    coord.async_set_updated_data(coord.data)
+
+
+async def async_update_device_energy_stats(
+    hass: HomeAssistant,
+    stats_store: NeviwebDeviceStatsStore,
+    client: Any,
+    device_id: str | int,
+    device_name: str,
+    sku: str,
+    is_hc: bool = False,
+    runtime_callback: Callable[[dict[str, Any]], None] | None = None,
+    is_water: bool = False,
+) -> dict[str, Any]:
+    """Update the energy (or water) records of a device and return its current values.
+
+    The records and all calculations are in energy_records.py. The store only keeps the last
+    values, to show them at startup before the first update.
+    """
+    dev_key = str(device_id)
+    stats = stats_store.get_device(dev_key, create=not is_hc)
+
+    if is_hc:
+        hourly_raw = await client.async_get_device_hourly_stats(device_id, True)
+        _LOGGER.debug(
+            "%s device hourly stats HC (SKU: %s): %s",
+            device_name,
+            sku,
+            hourly_raw,
+        )
+        if isinstance(hourly_raw, dict) and hourly_raw and runtime_callback:
+            runtime_callback(hourly_raw)
+        return stats
+
+    all_records = hass.data[DOMAIN].setdefault("energy_records", {})
+    if dev_key not in all_records:
+        all_records[dev_key] = EnergyRecords(hass, dev_key, device_name, is_water)
+    values = await all_records[dev_key].async_update(client)
+
+    if any(stats.get(key) != value for key, value in values.items()):
+        stats.update(values)
+        stats_store.schedule_save()
+    return stats

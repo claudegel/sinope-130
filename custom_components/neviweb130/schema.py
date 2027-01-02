@@ -121,6 +121,7 @@ IGNORE_MIWI = False
 NOTIFY = "both"
 SAFE_MODE = "-"
 PREFIX = "default"
+UPDATER = "neviweb130"
 
 PLATFORMS = [
     Platform.CLIMATE,
@@ -132,7 +133,6 @@ PLATFORMS = [
     Platform.BUTTON,
     Platform.NUMBER,
     Platform.SELECT,
-    Platform.UPDATE,
 ]
 
 HA_TO_NEVIWEB_CONTROLLED = {
