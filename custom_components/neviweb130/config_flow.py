@@ -29,8 +29,8 @@ from .const import (
     CONF_PREFIX,
     CONF_REQUEST_LIMIT,
     CONF_SAFE_MODE,
-    CONF_UPDATER,
     CONF_UPDATE_INTERVAL,
+    CONF_UPDATER,
     DEFAULT_REQUEST_LIMIT,
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
@@ -310,10 +310,9 @@ class Neviweb130ConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             try:
                 # validate new config entry
-                if (
-                    user_input.get(CONF_USERNAME) != reconfigure_entry.data.get(CONF_USERNAME)
-                    or user_input.get(CONF_PASSWORD) != reconfigure_entry.data.get(CONF_PASSWORD)
-                ):
+                if user_input.get(CONF_USERNAME) != reconfigure_entry.data.get(CONF_USERNAME) or user_input.get(
+                    CONF_PASSWORD
+                ) != reconfigure_entry.data.get(CONF_PASSWORD):
                     info = await async_validate_input(user_input)
                     # Merge validated values
                     user_input.update(info)
