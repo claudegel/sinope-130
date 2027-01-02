@@ -955,9 +955,9 @@ async def async_setup_entry(
         if not isinstance(thermostat, Neviweb130HeatCoolThermostat):
             value = {
                 "id": thermostat.id,
-                "dractive": service.data(ATTR_DRACTIVE),
-                "optout": service.data(ATTR_OPTOUT),
-                "setpoint": service.data(ATTR_SETPOINT),
+                "dractive": service.data.get(ATTR_DRACTIVE),
+                "optout": service.data.get(ATTR_OPTOUT),
+                "setpoint": service.data.get(ATTR_SETPOINT),
             }
         else:
             value = {
@@ -2937,11 +2937,15 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
 
     async def async_set_hvac_dr_options(self, value):
         """Set thermostat DR options for Eco Sinope."""
+        if None in (value["dractive"], value["optout"], value["setpoint"]):
+            param = f"{ATTR_DRACTIVE}, {ATTR_OPTOUT}, {ATTR_SETPOINT}"
+            msg = await translate_error(self.hass, "missing_parameter", param=param)
+            raise ServiceValidationError(msg)
         success = await self._client.async_set_hvac_dr_options(
             value["id"],
-            value["dractive"],
-            value["optout"],
-            value["setpoint"],
+            dr=value["dractive"],
+            optout=value["optout"],
+            setpoint=value["setpoint"],
         )
 
         if success:
@@ -4213,6 +4217,11 @@ class Neviweb130LowThermostat(Neviweb130Thermostat):
         )
         return data
 
+    @property
+    def aux_cycle_length(self) -> str | None:
+        """Return the auxiliary cycle length."""
+        return self._cycle_length_output2_value if self._cycle_length_output2_status == "on" else "off"
+
 
 class Neviweb130DoubleThermostat(Neviweb130Thermostat):
     """Implementation of Neviweb TH1500ZB thermostat."""
@@ -4764,7 +4773,7 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
                         self._load1 = device_data.get(ATTR_OUTPUT1, self._load1)
                         cycle_length = device_data.get(ATTR_CYCLE_LENGTH)
                         if cycle_length is not None:
-                            self._wifi_cycle_length = neviweb_to_ha(cycle_length)
+                            self._cycle_length = neviweb_to_ha(cycle_length)
                         self._interlock_id = device_data.get(ATTR_INTERLOCK_ID, self._interlock_id)
                         self._interlock_partner = device_data.get(ATTR_INTERLOCK_PARTNER, self._interlock_partner)
                         self._set_have_stat(bool(self._load1 and self._load1 > 0))
@@ -4870,7 +4879,7 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
                     "early_start": self._early_start,
                     "setpoint_away": self._target_temp_away,
                     "load_watt_1": self._load1,
-                    "cycle_length": self._wifi_cycle_length,
+                    "cycle_length": self._cycle_length,
                     "setpoint_max": self._max_temp,
                     "setpoint_min": self._min_temp,
                     "eco_status": self._drstatus_active,
@@ -5397,6 +5406,11 @@ class Neviweb130LowWifiThermostat(Neviweb130Thermostat):
             }
         )
         return data
+
+    @property
+    def aux_cycle_length(self) -> str | None:
+        """Return the auxiliary cycle length."""
+        return self._lv_aux_cycle_length
 
 
 class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
@@ -7843,7 +7857,7 @@ class Neviweb130HeatCoolThermostat(Neviweb130Thermostat):
             if success:
                 self._aux_heat_min_time_on = aux_heat_min_time_on
         if air_ex_min_time_on is not None:
-            success = await self._client.async_set_air_ex_min_time_on(value["id"], air_ex_min_time_on)
+            success = await self._client.async_set_air_ex_min_time_on(value["id"], air_ex_min_time_on, self._is_HC)
             if success:
                 self._air_ex_min_time_on = air_ex_min_time_on
         return success

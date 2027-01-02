@@ -850,13 +850,13 @@ MODEL_ATTRIBUTES = {
         ],
         "select": [
             "backlight",
+            "cycle_length",
             "early_start",
             "keypad_status",
             "occupancy_mode",
             "second_display",
             "temp_format",
             "time_format",
-            "wifi_cycle_length",
         ],
         "binary_sensor": [
             "activation",

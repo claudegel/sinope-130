@@ -442,7 +442,9 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
             Callable[[Neviweb130DeviceAttributeSelect, str], Awaitable[bool]],
         ]
     ] = {
-        "aux_cycle_length": lambda self, option: self._client.async_set_aux_cycle_output(self._id, option),
+        "aux_cycle_length": lambda self, option: self._client.async_set_aux_cycle_output(
+            self._id, option, self.is_wifi
+        ),
         "backlight": lambda self, option: self._client.async_set_backlight(self._id, option, self.is_wifi, self.model),
         "batt_type": lambda self, option: self._client.async_set_battery_type(self._id, option),
         "controlled_device": lambda self, option: self._client.async_set_controlled_device(self._id, option),
@@ -465,12 +467,14 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
         "led_on_color": lambda self, option: self._client.async_set_led_indicator(self._id, 1, option),
         "light_timer": lambda self, option: self._client.async_set_timer(self._id, option),
         "low_fuel_alert": lambda self, option: self._client.async_set_low_fuel_alert(self._id, option),
-        "lv_cycle_length": lambda self, option: self._client.async_set_cycle_output(self._id, option),
+        "lv_cycle_length": lambda self, option: self._client.async_set_cycle_output(self._id, option, self.is_HC),
         "occupancy_mode": lambda self, option: self._client.async_post_neviweb_status(self.location, option),
         "phase_control": lambda self, option: self._client.async_set_phase(self._id, option),
         "power_supply": lambda self, option: self._client.async_set_power_supply(self._id, option),
         "power_timer": lambda self, option: self._client.async_set_timer(self._id, option),
-        "pro_aux_cycle_length": lambda self, option: self._client.async_set_aux_cycle_output(self._id, option),
+        "pro_aux_cycle_length": lambda self, option: self._client.async_set_aux_cycle_output(
+            self._id, option, self.is_wifi
+        ),
         "second_display": lambda self, option: self._client.async_set_second_display(self._id, option),
         "sensor_mode": lambda self, option: self._client.async_set_air_floor_mode(self._id, option),
         "system_mode": lambda self, option: self._client.async_set_system_mode(self._id, option, self.is_WRM_like),
@@ -482,8 +486,10 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
         "tank_type": lambda self, option: self._client.async_set_tank_type(self._id, option),
         "timer": lambda self, option: self._client.async_set_timer(self._id, option),
         "timer2": lambda self, option: self._client.async_set_timer2(self._id, option),
-        "wifi_aux_cycle_length": lambda self, option: self._client.async_set_aux_cycle_output(self._id, option),
-        "wifi_cycle_length": lambda self, option: self._client.async_set_aux_cycle_output(self._id, option),
+        "wifi_aux_cycle_length": lambda self, option: self._client.async_set_aux_cycle_output(
+            self._id, option, self.is_wifi
+        ),
+        "wifi_cycle_length": lambda self, option: self._client.async_set_cycle_output(self._id, option, self.is_HC),
         "whp_fan_speed": lambda self, option: self._client.async_set_fan_mode(self._id, option, self.model),
         # ...
     }

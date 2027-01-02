@@ -1559,6 +1559,9 @@ class Neviweb130Client:
         length = ha_to_neviweb(val)
         data: dict[str, Any] = {}
         if wifi:
+            if length == 0:
+                msg = await translate_error(self.hass, "no_off_value", entity=self._device_label(device_id))
+                raise ServiceValidationError(msg)
             data = {ATTR_AUX_CYCLE_LENGTH: length}
         else:
             data = {ATTR_CYCLE_OUTPUT2: {"status": "on" if length > 0 else "off", "value": length}}
