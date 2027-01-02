@@ -1324,7 +1324,7 @@ class Neviweb130Valve(CoordinatorEntity, ValveEntity):
         elif error_data == "DVCUNVLB":
             msg = await translate_error(self.hass, "update_stopped", name=self._name, id=self._id, sku=self._sku)
             if self._notify == "logging" or self._notify == "both":
-                _LOGGER.warning("%s:", error_data, msg)
+                _LOGGER.warning("%s: %s", error_data, msg)
                 _LOGGER.warning(
                     "You can re-activate device %s with "
                     + "service.neviweb130_set_activation or wait 20 minutes "
