@@ -638,7 +638,7 @@ sensor `sensor.neviweb130_daily_requests` qui augmentent à chaque requête : mi
 Le capteur survit au redémarrage de HA et est remis à 0 à minuit tous les soirs.
 
 De cette façon, il est possible d'améliorer votre `scan_interval` pour obtenir la fréquence la plus élevée sans dépasser la limite.
-Lorsqu'il atteint 25 000 requêtes, neviweb130 enverra une notification. A terme, cette limite d'avertissement sera configurable.
+Lorsqu'il atteint 25 000 requêtes, neviweb130 enverra une notification. Cette limite d'avertissement est configurable vis les options dans le config_flow.
 
 ## Execution de plusieurs instances de neviweb130 pour gerer differents comptes Neviweb.
 > Cette section fonctionne toujours mais comme Neviweb130 prend désormais directement en charge le multi-compte, elle devient obsolète.
