@@ -36,6 +36,17 @@ from .helpers import build_update_summary, has_breaking_changes, translate_error
 
 _LOGGER = logging.getLogger(__name__)
 
+
+class ReleaseAssetNotFoundError(HomeAssistantError):
+    """Raised when the GitHub release has no ZIP or SHA256 asset.
+
+    A HomeAssistantError, so the install's failure handling catches it.
+    """
+
+    def __init__(self) -> None:
+        super().__init__("ZIP or SHA256 asset not found in GitHub release")
+
+
 DEFAULTS = {
     "current_version": f"v{VERSION}",
     "available_version": None,
@@ -481,7 +492,7 @@ class Neviweb130UpdateEntity(UpdateEntity):
                 asset_sha = next((a for a in valid_assets if a["name"].endswith(".sha256")), None)
 
                 if not asset_zip or not asset_sha:
-                    raise Exception("ZIP or SHA256 asset not found in GitHub release")
+                    raise ReleaseAssetNotFoundError
 
                 # 2.2 Download SHA256
                 async with session.get(asset_sha["browser_download_url"]) as resp:
