@@ -6228,6 +6228,8 @@ class Neviweb130HPThermostat(Neviweb130Thermostat):
     @override
     def native_target_temperature(self) -> float | None:
         """Return the temperature we try to reach less Eco Sinope dr_setpoint delta."""
+        if self._target_temp is None:
+            return
 
         if self._target_temp is None:
             return None
@@ -7626,7 +7628,7 @@ class Neviweb130HeatCoolThermostat(Neviweb130Thermostat):
                 return self._target_temp + self._drsetpoint_value
 
         # In HEAT_COOL or AUTO mode, this should be None
-        return None
+        return
 
     @property
     @override
