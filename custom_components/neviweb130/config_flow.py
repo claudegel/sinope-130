@@ -50,12 +50,10 @@ from .schema import (
     IGNORE_MIWI,
     NOTIFY,
     PREFIX,
-)
-from .schema import SAFE_MODE as DEFAULT_SAFE_MODE
-from .schema import (
     SCAN_INTERVAL_SCHEMA,
     STAT_INTERVAL,
 )
+from .schema import SAFE_MODE as DEFAULT_SAFE_MODE
 
 _LOGGER = logging.getLogger(__name__)
 

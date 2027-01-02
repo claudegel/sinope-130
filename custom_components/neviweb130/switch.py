@@ -31,9 +31,10 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from threading import Lock
-from typing import Any, Callable, Mapping, cast, override
+from typing import Any, cast, override
 
 import homeassistant.util.dt as dt_util
 from aiohttp import ClientError

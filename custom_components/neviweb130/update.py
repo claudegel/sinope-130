@@ -588,7 +588,6 @@ class Neviweb130UpdateEntity(UpdateEntity):
                 dst = os.path.join(self._target_dir, item)
 
                 if await self.hass.async_add_executor_job(os.path.isdir, src):
-
                     await self.hass.async_add_executor_job(partial(shutil.copytree, src, dst, dirs_exist_ok=True))
                 else:
                     await self.hass.async_add_executor_job(shutil.copy2, src, dst)

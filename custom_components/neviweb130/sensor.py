@@ -19,8 +19,9 @@ from __future__ import annotations
 import datetime
 import logging
 import time
+from collections.abc import Mapping
 from threading import Lock
-from typing import Any, Mapping, cast, override
+from typing import Any, cast, override
 
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
@@ -778,7 +779,12 @@ async def async_setup_entry(
         """Set tank type for fuel tank."""
         sensor = await get_sensor(service)
         if not isinstance(sensor, Neviweb130TankSensor):
-            msg = await translate_error(hass, "cannot_use_entity", entity=sensor.entity_id, service="set_tank_type",)
+            msg = await translate_error(
+                hass,
+                "cannot_use_entity",
+                entity=sensor.entity_id,
+                service="set_tank_type",
+            )
             raise ServiceValidationError(msg)
         value = {"id": sensor.id, "type": service.data[ATTR_TANK_TYPE]}
         await sensor.async_set_tank_type(value)
