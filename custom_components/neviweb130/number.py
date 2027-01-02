@@ -323,12 +323,12 @@ def create_attribute_numbers(hass, entry, data, coordinator, device_registry):
                                 device_name=device_name,
                                 attribute=attribute,
                                 device_id=device_id,
-                                attr_info={
-                                    "identifiers": device_entry.identifiers,
-                                    "name": device_entry.name,
-                                    "manufacturer": device_entry.manufacturer,
-                                    "model": device_entry.model,
-                                },
+                                attr_info=DeviceInfo(
+                                    identifiers=device_entry.identifiers,
+                                    name=device_entry.name,
+                                    manufacturer=device_entry.manufacturer,
+                                    model=device_entry.model,
+                                ),
                                 coordinator=coordinator,
                                 entity_description=desc,
                                 entry=entry,
@@ -431,6 +431,10 @@ class Neviweb130DeviceAttributeNumber(CoordinatorEntity[Neviweb130Coordinator], 
         self._attribute = attribute
         self._native_value: float | None = None
         self._attr_unique_id = f"{entry.entry_id}_{self._device_id}_{entity_description.key}"
+        self._attr_extra_state_attributes = {
+            "unique_id": self._attr_unique_id,
+            "device_id": self._device_id,
+        }
         self._attr_device_info = attr_info
         self.entity_description = entity_description
         self._attr_icon = entity_description.icon
@@ -444,11 +448,6 @@ class Neviweb130DeviceAttributeNumber(CoordinatorEntity[Neviweb130Coordinator], 
             self._attr_native_step = entity_description.native_step
         if entity_description.mode is not None:
             self._attr_mode = entity_description.mode
-
-    @property
-    def unique_id(self):
-        """Return a unique ID."""
-        return self._attr_unique_id
 
     @property
     def is_HC(self):
@@ -494,11 +493,6 @@ class Neviweb130DeviceAttributeNumber(CoordinatorEntity[Neviweb130Coordinator], 
                 self._id,
             )
             return None
-
-    @property
-    def extra_state_attributes(self) -> dict:
-        """Return the state attributes of the number."""
-        return {"device_id": self._attr_unique_id}
 
     @override
     async def async_set_native_value(self, value: float) -> None:
