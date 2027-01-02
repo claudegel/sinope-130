@@ -1,9 +1,6 @@
 name: Build ZIP and SHA256
 
 on:
-  push:
-    tags:
-      - "v*"
   release:
     types: [published]
 
