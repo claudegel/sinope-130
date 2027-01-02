@@ -151,9 +151,8 @@ async def async_shutdown(hass: HomeAssistant, event=None):
         await stats_store.async_save_now()
         _LOGGER.info("Energy stat data saved to HA Store")
 
-    if "coordinator" in domain_data:
-        _LOGGER.info("Stopping coordinator")
-        await domain_data["coordinator"].stop()
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        await domain_data[entry.entry_id]["coordinator"].stop()
 
 
 @callback
@@ -163,13 +162,6 @@ def _async_find_matching_config_entry(hass):
             return entry
 
     return None
-
-
-async def async_remove_entry(hass, entry) -> None:
-    """Handle removal of an entry."""
-    # Ensure the platform is unloaded before removing the entry
-    await async_unload_entry(hass, entry)
-    _LOGGER.info(f"Successfully removed entry for {DOMAIN}")
 
 
 def _legacy_device_id(unique_id: str, account_id: str | None) -> str | None:
@@ -312,13 +304,14 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
     if unload_ok:
-        hass.data[DOMAIN].pop(entry.entry_id)
+        await hass.data[DOMAIN].pop(entry.entry_id)["coordinator"].stop()
 
         # If this was the last active entry, stop the hourly timer and save the store
         remaining_entries = [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id]
         if not remaining_entries:
             if unsub := hass.data[DOMAIN].pop("stats_unsub", None):
                 unsub()
+            hass.data[DOMAIN].pop("stats_scheduler", None)
             if stats_store := hass.data[DOMAIN].get("stats_store"):
                 await stats_store.async_save_now()
 
