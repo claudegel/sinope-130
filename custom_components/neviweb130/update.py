@@ -30,7 +30,7 @@ _LOGGER = logging.getLogger(__name__)
 VALID_ASSET_PATTERN = re.compile(r"^sinope-130-(v[\w\.\-]+)\.(zip|sha256)$")
 
 
-class ReleaseAssetNotFoundError(Exception):
+class ReleaseAssetNotFoundError(HomeAssistantError):
     """Raised when a required GitHub release asset is missing."""
 
     def __init__(self) -> None:
