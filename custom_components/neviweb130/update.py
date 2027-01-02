@@ -127,7 +127,7 @@ async def async_setup_entry(
 
         entity.async_write_ha_state()
 
-    async_track_time_interval(hass, _scheduled_check, interval)
+    entry.async_on_unload(async_track_time_interval(hass, _scheduled_check, interval))
 
 
 class Neviweb130UpdateEntity(UpdateEntity):
