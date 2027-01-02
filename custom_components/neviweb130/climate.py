@@ -1153,9 +1153,9 @@ async def async_setup_platform(
         if not isinstance(thermostat, Neviweb130HeatCoolThermostat):
             value = {
                 "id": thermostat.id,
-                "dractive": service.data(ATTR_DRACTIVE),
-                "optout": service.data(ATTR_OPTOUT),
-                "setpoint": service.data(ATTR_SETPOINT),
+                "dractive": service.data.get(ATTR_DRACTIVE),
+                "optout": service.data.get(ATTR_OPTOUT),
+                "setpoint": service.data.get(ATTR_SETPOINT),
             }
         else:
             value = {
@@ -2174,10 +2174,10 @@ def lock_to_ha(lock: str) -> str:
 
 
 def neviweb_to_ha_fan(value: int, model: int) -> str:
-    """Return fanSpeed value for model 6813 or 6814."""
+    """Return fanSpeed value for model 6813, 6814 or 6815."""
     if model == 6813:
         mapping = FAN_SPEED_VALUES
-    elif model == 6814:
+    elif model in (6814, 6815):
         mapping = FAN_SPEED_VALUES_5
     else:
         raise ValueError(f"model not supported: {model}")
@@ -3155,8 +3155,18 @@ class Neviweb130Thermostat(ClimateEntity):
 
     def set_hvac_dr_options(self, value):
         """Set thermostat DR options for Eco Sinope."""
+        if None in (value["dractive"], value["optout"], value["setpoint"]):
+            param = f"{ATTR_DRACTIVE}, {ATTR_OPTOUT}, {ATTR_SETPOINT}"
+            raise ServiceValidationError(
+                translated_or_default(
+                    self.hass,
+                    "missing_parameter",
+                    f"Missing required parameter: {param}.",
+                    param=param,
+                )
+            )
         self._client.set_hvac_dr_options(
-            value["id"], dractive=value["dractive"], optout=value["optout"], setpoint=value["setpoint"]
+            value["id"], dr=value["dractive"], optout=value["optout"], setpoint=value["setpoint"]
         )
         self._drstatus_active = value["dractive"]
         self._drstatus_optout = value["optout"]
@@ -3329,7 +3339,8 @@ class Neviweb130Thermostat(ClimateEntity):
     def set_heat_pump_operation_limit(self, value):
         """Set minimum temperature for heat pump operation."""
         temp = value["temp"]
-        temp = max(temp, self._balance_pt_low)
+        if self._balance_pt_low is not None:
+            temp = max(temp, self._balance_pt_low)
         self._client.set_heat_pump_limit(value["id"], temp)
         self._balance_pt = temp
 
@@ -8322,7 +8333,7 @@ class Neviweb130HeatCoolThermostat(Neviweb130Thermostat):
             self._client.set_aux_heat_min_time_on(value["id"], aux_heat_min_time_on)
             self._aux_heat_min_time_on = aux_heat_min_time_on
         if air_ex_min_time_on is not None:
-            self._client.set_air_ex_min_time_on(value["id"], air_ex_min_time_on)
+            self._client.set_air_ex_min_time_on(value["id"], air_ex_min_time_on, self._is_HC)
             self._air_ex_min_time_on = air_ex_min_time_on
 
     def set_heat_installation_type(self, value):
