@@ -1822,13 +1822,13 @@ class Neviweb130Client:
         _LOGGER.debug("auxiliary_load.data = %s", data)
         return await self.async_set_device_attributes(device_id, data)
 
-    async def async_set_primary_load(self, load: int) -> bool:
+    async def async_set_primary_load(self, device_id: str, load: int) -> bool:
         """Set primary output load for devices that do not have hardware to measure it."""
         data = {ATTR_OUTPUT1: load}
         _LOGGER.debug("primary_load.data = %s", data)
         return await self.async_set_device_attributes(device_id, data)
 
-    async def async_set_aux_config(self, conf: str) -> bool:
+    async def async_set_aux_config(self, device_id: str, conf: str) -> bool:
         """Set auxiliary heat config, slave or off."""
         data = {ATTR_FLOOR_AUX: conf}
         _LOGGER.debug("auxiliary config = %s", data)
