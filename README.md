@@ -623,7 +623,8 @@ sensor sensor.neviweb130_daily_requests that increase at each request: update, s
 The sensor survive HA restart and is set back to 0 at midnight every days.
 
 This way it is possible to improve your scan_interval to get the higher frequency without busting the limit.
-When reaching 25000 requests, neviweb130 will send a notification. Eventually this warning limit will be configurable.
+When reaching 25000 requests, neviweb130 will send a notification. This warning limit is configurable in the 
+config_flow options.
 
 ## Running more than one instance of neviweb130 to manage different Neviweb connections
 > This section is still working but as Neviweb130 now support multi account directly, it become obsolete.
