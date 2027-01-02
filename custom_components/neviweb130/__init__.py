@@ -12,7 +12,7 @@ from typing import Any, cast
 from homeassistant import config_entries
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_SCAN_INTERVAL, CONF_USERNAME, EVENT_HOMEASSISTANT_STOP
+from homeassistant.const import CONF_SCAN_INTERVAL, CONF_USERNAME, EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
@@ -29,6 +29,7 @@ from .const import (
     CONF_PREFIX,
     CONF_REQUEST_LIMIT,
     CONF_SAFE_MODE,
+    CONF_UPDATER,
     DEFAULT_REQUEST_LIMIT,
     DOMAIN,
     ICON_DIR,
@@ -43,7 +44,9 @@ from .helpers import (
     NeviwebStatsScheduler,
     async_notify_once_or_update,
     extract_log_options,
+    is_installed_by_marketplace,
     normalize_yaml_config,
+    set_marketplace_updater,
     sanitize_entry_data,
     set_validation_translations,
     setup_logger,
@@ -63,6 +66,7 @@ from .schema import NOTIFY as DEFAULT_NOTIFY
 from .schema import PREFIX as DEFAULT_PREFIX
 from .schema import SAFE_MODE as DEFAULT_SAFE_MODE
 from .schema import SCAN_INTERVAL_SCHEMA as DEFAULT_SCAN_INTERVAL
+from .schema import UPDATER as DEFAULT_UPDATER
 from .session_manager import SessionManager
 
 __all__ = ["CONFIG_SCHEMA"]
@@ -309,10 +313,17 @@ async def async_migrate_device_models(hass):
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
-    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    entry_data = hass.data[DOMAIN].get(entry.entry_id, {})
+    platforms = entry_data.get("loaded_platforms", PLATFORMS)
+
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, platforms)
 
     if unload_ok:
-        hass.data[DOMAIN].pop(entry.entry_id)
+        # Stop coordinator and close Neviweb session
+        if coordinator := entry_data.get("coordinator"):
+            await coordinator.stop()
+
+        hass.data[DOMAIN].pop(entry.entry_id, None)
 
         # If this was the last active entry, stop the hourly timer and save the store
         remaining_entries = [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id]
@@ -403,6 +414,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.config_entries.async_update_entry(entry, data=new_data)
         _LOGGER.debug("Migrated config entry: added safe_mode=%s", DEFAULT_SAFE_MODE)
 
+    # Add update method if not in entry.data
+    if CONF_UPDATER not in entry.data:
+        new_data = {**entry.data, CONF_UPDATER: DEFAULT_UPDATER}
+        hass.config_entries.async_update_entry(entry, data=new_data)
+        _LOGGER.debug("Updated update method setting=%s", DEFAULT_UPDATER)
+
     # Register the event listener for Home Assistant stop event (only once)
     if not hass.data[DOMAIN].get("stop_listener_registered"):
         hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, partial(async_shutdown, hass))
@@ -461,6 +478,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     safe_mode = entry.data.get(CONF_SAFE_MODE, DEFAULT_SAFE_MODE)
     _LOGGER.debug("Setting safe_mode to: %s", safe_mode)
+
+    updater = entry.data.get(CONF_UPDATER, DEFAULT_UPDATER)
+    _LOGGER.debug("Setting update method to: %s", updater)
 
     prefix = entry.options.get(CONF_PREFIX, entry.data.get(CONF_PREFIX, DEFAULT_PREFIX))
     _LOGGER.debug("Setting prefix to: %s", prefix)
@@ -542,7 +562,29 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         }
     )
 
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    platforms = list(PLATFORMS)
+
+    if updater == DEFAULT_UPDATER:
+        platforms.append(Platform.UPDATE)
+        # Deactivate Marketplace updater for neviweb130
+        if await hass.async_add_executor_job(is_installed_by_marketplace, hass):
+            # Deactivate Marketplace updater
+            set_marketplace_updater(hass, False)
+        else:
+            _LOGGER.warning("Not installed via Marketplace, cannot deactivate Marketplace updater.")
+    else:
+        if await hass.async_add_executor_job(is_installed_by_marketplace, hass):
+            # Insure Marketplace updater is activated
+            set_marketplace_updater(hass, True)
+        else:
+            _LOGGER.warning(
+                "Not installed via Marketplace, no updater available with option update_method=%s",
+                updater,
+            )
+
+    await hass.config_entries.async_forward_entry_setups(entry, platforms)
+
+    hass.data[DOMAIN][entry.entry_id]["loaded_platforms"] = platforms
 
     # Force one refresh after all entities have been created, and run initial stats sync
     async def _initial_refresh_and_stats() -> None:
