@@ -16,7 +16,8 @@
           "ignore_miwi": "Optionel, Ignorer les appareils miwi:",
           "scan_interval": "Optionel, Intervalle des requêtes sur neviweb, 300 à 600 sec.",
           "notify": "Optionel, Avis en cas de déconnexion pour un appareil.",
-          "safe_mode": "Optionel, Indiquez l’identifiant de l’appareil à mettre à jour en mode sans échec ou '-'."
+          "safe_mode": "Optionel, Indiquez l’identifiant de l’appareil à mettre à jour en mode sans échec ou '-'.",
+          "update_method": "Sélectionnez « neviweb130 » ou « marketplace » pour gérer les mises à jour. Par défaut : neviweb130."
         }
       },
       "reconfigure": {
@@ -33,7 +34,8 @@
           "ignore_miwi": "Optionel, Ignorer les appareils miwi",
           "scan_interval": "Optionel, Intervalle des requêtes sur neviweb, 300 à 600 sec.",
           "notify": "Optionel, Avis en cas de déconnection pour un appareil.",
-          "safe_mode": "Optionel, Indiquez l’identifiant de l’appareil à mettre à jour en mode sans échec ou '-'."
+          "safe_mode": "Optionel, Indiquez l’identifiant de l’appareil à mettre à jour en mode sans échec ou '-'.",
+          "update_method": "Sélectionnez « neviweb130 » ou « marketplace » pour gérer les mises à jour. Par défaut : neviweb130."
         }
       }
     },
