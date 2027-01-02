@@ -198,7 +198,8 @@ ZHA doivent être supprimées de Neviweb car elles ne peuvent pas être sur deux
 Il existe deux méthodes pour installer ce composant personnalisé :
 - **Via Marketplace** (Home Assistant Marketplace): utilisez l'exemple configuration.yaml ci-dessous.
 - **Manuellement via téléchargement direct**:
-  - Téléchargez le fichier zip de ce référentiel en utilisant le bouton de téléchargement vert en haut à droite.
+  - Téléchargez `sinope-130-vX.Y.Z.zip` parmi les fichiers de la version voulue sur la [page des versions](https://github.com/claudegel/sinope-130/releases).
+    Le système de mise à jour intégré est désactivé par défaut dans les archives « Source code ».
   - Extrayez le fichier zip sur votre ordinateur, puis copiez l'intégralité du dossier « custom_components » dans votre Home Assistant 
     Répertoire `config` (où vous pouvez trouver votre fichier `configuration.yaml`).
   - Votre répertoire de configuration devrait ressembler à ceci :
@@ -271,6 +272,7 @@ custom_component qui peut s'exécuter avec ce custom_component dans HA.
 | **stat_interval** | non      | 1800                                                                                                               | Le nombre de secondes entre chaque accès à Neviweb pour la mise à jour des statistiques énergétiques. L'analyse démarrera 5 minutes après le démarrage de HA et sera mise à jour toutes les 300 à 1 800 secondes.                                          |
 | **notify**        | non      | both                                                                                                               | La méthode pour envoyer une notification en cas d'erreur de périphérique. L'option de valeur est `nothing`, `logging`, `notification`, `both`.                                                                                                              |
 | **safe_mode**     | non      | -                  |Le mode sans échec permet d'exécuter la mise à jour de l'appareil sans plantage en cas de paramètres incorrects ou manquants. Si un appareil reçoit une erreur DVCATTRNSPTD durant la mise aà jour, le mode sans échec s'active automatiquement pour détecter l'attribut défectueux et permettre la finalisation de la mise à jour. La valeur par défaut est « - ». Pour tester les attributs du périphérique, indiquez l'ID de l'appareil, « 12345 » comme valeur du mode sans échec. |
+| **update_method** | non      | auto | `neviweb130` (système de mise à jour intégré) ou `marketplace`. Par défaut : `neviweb130` si installé à partir du fichier zip d'une version, sinon `marketplace`. |
 
 Si vous avez un GT125 également connecté à Neviweb, le paramètre réseau est obligatoire, ou il est possible que lors de la 
 configuration, le réseau du GT125 sera capté accidentellement. Si vous ne disposez que de deux réseaux GT130/Wi-Fi, vous pouvez omettre leurs
@@ -462,8 +464,9 @@ Neviweb130 inclut désormais un système de mise à jour complet qui comprend :
   - rollback_status : si une mise à jour échoue, la dernière version active sera restaurée.
   - update_percentage : Afficher un curseur pour le suivi du processus de mise à jour.
 
-Vous devrez désactiver la carte de mise à jour de Marketplace pour Neviweb130 ou vous recevrez deux notifications de mise à jour avec deux cartes 
-de mise à jour. Cela peut être fait dans paramètres → appareils et services → Entités. Recherchez  **update.sinope_neviweb130_update** 
+Le système de mise à jour intégré est désactivé par défaut lorsque neviweb130 est installé via Marketplace. Pour l'utiliser,
+ajoutez `update_method: neviweb130` dans votre configuration.yaml, puis désactivez la carte de mise à jour de Marketplace, sinon vous
+recevrez deux notifications de mise à jour avec deux cartes de mise à jour. Cela peut être fait dans paramètres → appareils et services → Entités. Recherchez  **update.sinope_neviweb130_update** 
 et désactivez l'option `Visible` si elle est active. Cliquer sur la molette de configuration et désactiver l'option `Visible`. 
 Il sera toujours possible de faire une mise à jour ou télécharger une autre version via Marketplace.
 Il faut éviter de désactiver **update.neviweb130_update** qui est l'updater de neviweb130.

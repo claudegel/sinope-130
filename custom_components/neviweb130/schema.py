@@ -118,7 +118,11 @@ from .const import (
     CONF_PREFIX,
     CONF_SAFE_MODE,
     CONF_STAT_INTERVAL,
+    CONF_UPDATE_METHOD,
+    DEFAULT_UPDATE_METHOD,
     DOMAIN,
+    UPDATE_METHOD_MARKETPLACE,
+    UPDATE_METHOD_NEVIWEB130,
 )
 
 """Default parameters values."""
@@ -336,6 +340,9 @@ CONFIG_SCHEMA = vol.Schema(
                 ),
                 vol.Optional(CONF_NOTIFY, default=NOTIFY): vol.In(["both", "logging", "nothing", "notification"]),
                 vol.Optional(CONF_SAFE_MODE, default="-"): cv.string,
+                vol.Optional(CONF_UPDATE_METHOD, default=DEFAULT_UPDATE_METHOD): vol.In(
+                    [UPDATE_METHOD_NEVIWEB130, UPDATE_METHOD_MARKETPLACE]
+                ),
             }
         )
     },

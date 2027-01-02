@@ -34,17 +34,11 @@ Documentation:
 
 {DOC_URL}
 
-To disable update notifications from Marketplace:
-Settings → Devices & Services → Entities
-Search for:
-update.sinope_neviweb130_update
-Open the entity, click on the configuration gear → ⚙️ and disable 'visible' option.
+When installed from Marketplace, updates are handled by Marketplace only.
+To use the built-in updater instead, set update_method: neviweb130 in configuration.yaml.
 
-Pour désactiver les notifications de mise à jour par Marketplace:
-Paramètres → Appareils et services → Entités
-Rechercher :
-update.sinope_neviweb130_update
-Ouvrir l'entité, cliquez sur la molette de configuration → ⚙️ puis désactiver l'option 'visible'.
+Si installé via Marketplace, les mises à jour sont gérées par Marketplace seulement.
+Pour utiliser plutôt le système de mise à jour intégré, ajoutez update_method: neviweb130 dans configuration.yaml.
 -------------------------------------------------------------------
 """
 
@@ -62,6 +56,16 @@ CONF_NOTIFY = "notify"
 CONF_PREFIX = "prefix"
 CONF_SAFE_MODE = "safe_mode"
 CONF_STAT_INTERVAL = "stat_interval"
+CONF_UPDATE_METHOD = "update_method"
+
+UPDATE_METHOD_MARKETPLACE = "marketplace"
+UPDATE_METHOD_NEVIWEB130 = "neviweb130"
+# install_defaults.json is only in the release zip
+try:
+    with (_LOADER_PATH.parent / "install_defaults.json").open(encoding="utf-8") as json_file:
+        DEFAULT_UPDATE_METHOD = str(json.load(json_file)["update_method"])
+except (OSError, ValueError, KeyError, TypeError):
+    DEFAULT_UPDATE_METHOD = UPDATE_METHOD_MARKETPLACE
 
 # Neviweb clouds: value of the cloud option (also sent as login interface) -> API host
 CLOUD_HOSTS = {

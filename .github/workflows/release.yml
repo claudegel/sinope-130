@@ -15,6 +15,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Make the built-in updater the default in the ZIP
+        run: echo '{"update_method": "neviweb130"}' > custom_components/neviweb130/install_defaults.json
+
       - name: Create ZIP archive
         run: |
           VERSION=${{ github.event.release.tag_name }}
