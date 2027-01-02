@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+import json
 import logging
 import os
 import shutil
@@ -17,8 +18,10 @@ from homeassistant.components.persistent_notification import DOMAIN as PN_DOMAIN
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntityDescription, SensorStateClass
 from homeassistant.const import UnitOfTime
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.entity_registry import RegistryEntryHider
 from homeassistant.helpers.issue_registry import IssueSeverity, async_create_issue
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.translation import async_get_translations
@@ -376,6 +379,67 @@ def build_update_summary(installed: str, latest: str, notes: str) -> str:
         f"{compare_link}\n\n"
         f"### Version Notes\n{notes}"
     )
+
+
+# Where Marketplace keeps the repositories it tracks: the built-in Marketplace first, then the legacy HACS custom
+# integration. The built-in one adopts and deletes the HACS file, so only one of them is normally present.
+MARKETPLACE_REPOSITORIES_STORES = ("marketplace.repositories", "hacs.repositories")
+
+
+def is_installed_by_marketplace(hass: HomeAssistant) -> bool:
+    """Return True if Marketplace (built-in, or the legacy HACS) manages this integration.
+
+    Blocking: call from the executor.
+    """
+    for store in MARKETPLACE_REPOSITORIES_STORES:
+        path = hass.config.path(".storage", store)
+        try:
+            with open(path, encoding="utf-8") as file:
+                repositories = json.load(file).get("data", {})
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError, AttributeError) as err:
+            _LOGGER.debug("Could not read %s: %s", path, err)
+            return False
+
+        if not isinstance(repositories, dict):
+            return False
+        return any(
+            isinstance(repository, dict)
+            and repository.get("category") == "integration"
+            and repository.get("domain") == DOMAIN
+            and repository.get("installed")
+            for repository in repositories.values()
+        )
+    return False
+
+
+@callback
+def set_marketplace_updater(hass: HomeAssistant, state: bool) -> None:
+    """Show or hide the Marketplace updater for neviweb130."""
+    entity_registry = er.async_get(hass)
+
+    entity_id = "update.sinope_neviweb130_update"
+    entry = entity_registry.async_get(entity_id)
+
+    if entry is not None:
+        hidden_by = None if state else RegistryEntryHider.USER
+
+        entity_registry.async_update_entity(
+            entity_id,
+            hidden_by=hidden_by,
+        )
+
+        _LOGGER.info(
+            "Marketplace updater entity '%s' hidden_by set to %s",
+            entity_id,
+            hidden_by,
+        )
+    else:
+        _LOGGER.warning(
+            "Marketplace updater entity '%s' not found in entity registry",
+            entity_id,
+        )
 
 
 # ─────────────────────────────────────────────
@@ -789,7 +853,7 @@ class Neviweb130SensorEntityDescription(SensorEntityDescription):
     value_fn: Callable[[Any], Any] | None = None
     signal: str = ""
     icon: str | None = None
-    state_class: str | None = "measurement"
+    state_class: SensorStateClass | None = SensorStateClass.MEASUREMENT
     device_class: SensorDeviceClass | None = None
     native_unit_of_measurement: str | None = None
     unit_class: str | None = None
