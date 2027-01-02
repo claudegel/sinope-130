@@ -340,7 +340,7 @@ SENSOR_TYPES: tuple[Neviweb130SensorEntityDescription, ...] = (
     Neviweb130SensorEntityDescription(
         key="room_humidity",
         device_class=SensorDeviceClass.HUMIDITY,
-        state_class="measurement",
+        state_class=SensorStateClass.MEASUREMENT,
         translation_key="humidity",
         value_fn=lambda data: data["room_humidity"],
         signal=SIGNAL_EVENTS_CHANGED,
@@ -602,12 +602,12 @@ async def create_attribute_sensors(hass, entry, data, coordinator, device_regist
                                 device_name=device_name,
                                 attribute=attribute,
                                 device_id=device_id,
-                                attr_info={
-                                    "identifiers": device_entry.identifiers,
-                                    "name": device_entry.name,
-                                    "manufacturer": device_entry.manufacturer,
-                                    "model": device_entry.model,
-                                },
+                                attr_info=DeviceInfo(
+                                    identifiers=device_entry.identifiers,
+                                    name=device_entry.name,
+                                    manufacturer=device_entry.manufacturer,
+                                    model=device_entry.model,
+                                ),
                                 coordinator=coordinator,
                                 entity_description=desc,
                                 entry=entry,
@@ -2267,6 +2267,10 @@ class Neviweb130DeviceAttributeSensor(CoordinatorEntity[Neviweb130Coordinator], 
         self._attribute = entity_description.key
         self._device_id = device_id
         self._attr_unique_id = f"{entry.entry_id}_{self._device_id}_{entity_description.key}"
+        self._attr_extra_state_attributes = {
+            "unique_id": self._attr_unique_id,
+            "device_id": self._device_id,
+        }
         self._attr_device_info = attr_info
         self._attr_friendly_name = f"{self._device.get('friendly_name')} {attribute.replace('_', ' ').capitalize()}"
         self._attr_icon = entity_description.icon
@@ -2274,11 +2278,6 @@ class Neviweb130DeviceAttributeSensor(CoordinatorEntity[Neviweb130Coordinator], 
         self._attr_device_class = entity_description.device_class
         self._attr_state_class = entity_description.state_class
         self._attr_entity_category = entity_description.entity_category
-
-    @property
-    def unique_id(self):
-        """Return a unique ID."""
-        return self._attr_unique_id
 
     @property
     def device_id(self):
@@ -2332,11 +2331,6 @@ class Neviweb130DeviceAttributeSensor(CoordinatorEntity[Neviweb130Coordinator], 
                 self._id,
             )
             return None
-
-    @property
-    def extra_state_attributes(self) -> dict:
-        """Return the state attributes of the sensor."""
-        return {"device_id": self._attr_unique_id}
 
 
 class Neviweb130UsageSensor(Neviweb130DeviceAttributeSensor):

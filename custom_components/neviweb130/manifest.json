@@ -1,7 +1,9 @@
 {
   "domain": "neviweb130",
   "name": "Sinope Neviweb130",
-  "after_dependencies": ["recorder"],
+  "after_dependencies": [
+    "recorder"
+  ],
   "codeowners": [
     "@claudegel"
   ],

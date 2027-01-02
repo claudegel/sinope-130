@@ -105,12 +105,12 @@ def create_attribute_buttons(hass, entry, data, coordinator, device_registry):
                                 device_name=device_name,
                                 attribute=attribute,
                                 device_id=device_id,
-                                attr_info={
-                                    "identifiers": device_entry.identifiers,
-                                    "name": device_entry.name,
-                                    "manufacturer": device_entry.manufacturer,
-                                    "model": device_entry.model,
-                                },
+                                attr_info=DeviceInfo(
+                                    identifiers=device_entry.identifiers,
+                                    name=device_entry.name,
+                                    manufacturer=device_entry.manufacturer,
+                                    model=device_entry.model,
+                                ),
                                 coordinator=coordinator,
                                 entity_description=desc,
                                 entry=entry,
@@ -179,21 +179,15 @@ class Neviweb130DeviceAttributeButton(CoordinatorEntity[Neviweb130Coordinator], 
         self._device_id = device_id
         self._attribute = attribute
         self._attr_unique_id = f"{entry.entry_id}_{self._device_id}_{entity_description.key}"
+        self._attr_extra_state_attributes = {
+            "unique_id": self._attr_unique_id,
+            "device_id": self._device_id,
+        }
         self._attr_device_info = attr_info
         self._attr_icon = entity_description.icon
         self._attr_translation_key = entity_description.translation_key
         self._attr_device_class = entity_description.device_class
         self._attr_entity_category = entity_description.entity_category
-
-    @property
-    def unique_id(self):
-        """Return a unique ID of the button."""
-        return self._attr_unique_id
-
-    @property
-    def extra_state_attributes(self):
-        """Return the state attributes of the button."""
-        return {"device_id": self._attr_unique_id}
 
     async def async_press(self) -> None:
         """Handle the button press and confirm success."""

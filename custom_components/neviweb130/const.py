@@ -37,17 +37,14 @@ Documentation:
 
 {DOC_URL}
 
-To disable update notifications from Marketplace:
-Settings → Devices & Services → Entities
-Search for:
-update.sinope_neviweb130_update
-Open the entity, click on the configuration gear → ⚙️ and disable 'visible' option.
+Update notifications are now managed through the Neviweb130 configuration.
+Select your preferred updater (neviweb130 or marketplace) using the Reconfigure option.
+Default: neviweb130.
 
-Pour désactiver les notifications de mise à jour par Marketplace:
-Paramètres → Appareils et services → Entités
-Rechercher :
-update.sinope_neviweb130_update
-Ouvrir l'entité, cliquez sur la molette de configuration → ⚙️ puis désactiver l'option 'visible'.
+
+Les notifications de mise à jour sont maintenant gérées dans la configuration de Neviweb130.
+Sélectionnez votre gestionnaire de mises à jour (neviweb130 ou marketplace) avec l'option Reconfigurer.
+Par défaut : neviweb130.
 -------------------------------------------------------------------
 """
 
@@ -66,6 +63,7 @@ CONF_SAFE_MODE = "safe_mode"
 CONF_STAT_INTERVAL = "stat_interval"
 
 CONF_REQUEST_LIMIT = "request_limit"
+CONF_UPDATER = "update_method"
 CONF_UPDATE_INTERVAL = "update_check_interval"
 DEFAULT_REQUEST_LIMIT = 25000
 DEFAULT_UPDATE_INTERVAL = "6h"

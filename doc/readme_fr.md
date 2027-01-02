@@ -31,7 +31,7 @@ Signaler un problème ou proposer une amélioration : [Créer une issue](https:/
 - [Compteur de requêtes](#compteur-de-requetes-quotidiennes-neviweb)
 - [Multi instance (obsolète)](#execution-de-plusieurs-instances-de-neviweb130-pour-gerer-differents-comptes-neviweb)
 - [Services / Actions](#services-personnalises-actions)
-- [Services / Actions V2](#services-personnalises-Actions-v2)
+- [Services / Actions V2](#services-personnalises-actions-v2)
 - [Journalisation](#journalisation-pour-le-debogage)
 - [Éco-Sinopé](#capter-le-signal-eco-sinope-de-neviweb-pour-les-periodes-de-pointe)
 - [Statistiques d'énergie](#statistiques-pour-lénergie)
@@ -517,6 +517,8 @@ Les paramètres sont:
   - logging, seulement dans les log
   - Notification, on reçois une notification en cas de déconnections d'appareil
   - Both, "Notification" plus "logging"
+- Update_method : valeur par défaut « neviweb130 », autre option possible « marketplace ». Une fois sélectionnée, la carte de mise
+  à jour correspondante sera activée. L'autre carte sera masquée.
 - ID d'appareil à mettre à jour en mode sans échec. Pour les appareils problématiques (Wi-Fi ?) Inscrire l'id de l'appareil.
 
 Ensuite Neviweb130-V2 est rechargé et commencera à récupérer les appareils de Neviweb.
@@ -607,14 +609,15 @@ Neviweb130 inclut désormais un système de mise à jour complet qui comprend :
   - rollback_status : si une mise à jour échoue, la dernière version active sera restaurée.
   - update_percentage : Afficher un curseur pour le suivi du processus de mise à jour.
 
-Vous devrez désactiver la carte de mise à jour de Marketplace pour Neviweb130 ou vous recevrez deux notifications de mise à jour avec deux cartes
-de mise à jour. Cela peut être fait dans paramètres → appareils et services → Entités. Recherchez  **update.sinope_neviweb130_update**
-et désactivez l'option `Visible` si elle est active. Cliquer sur la molette de configuration et désactiver l'option `Visible`.
-Il sera toujours possible de faire une mise à jour ou télécharger une autre version via Marketplace.
-Il faut éviter de désactiver **update.neviweb130_update** qui est l'updater de neviweb130.
+Nous avons ajouté un nouveau paramètre dans le `config_flow`, nommé **update_method**, qui permet à l'utilisateur de choisir la méthode 
+de mise à jour à utiliser. L'option par défaut est « neviweb130 », mais l'utilisateur peut opter pour « marketplace ». Une fois ce choix 
+effectué, le composant « neviweb130 » se rechargera automatiquement. Il n'est pas nécessaire de redémarrer Home Assistant.
 
-Vous pouvez aussi attendre une nouvelle mise à jour, ouvrir la carte de mise à jour de Marketplace et cliquer sur la
-molette de configuration pour désactiver l'option `Visible`.
+Si l'option « neviweb130 » est sélectionnée, l'entité de mise à jour « Marketplace » — **update.sinope_neviweb130_update** — sera masquée.
+Si l'option « marketplace » est choisie, la plateforme de mise à jour « neviweb130 » ne sera pas chargée et l'entité **update.neviweb130_update**
+ne sera pas disponible.
+
+Il restera toujours possible d'effectuer des mises à jour manuelles ou de télécharger « neviweb130 » via la Marketplace.
 
 Pour recevoir les versions bêta / préversions de neviweb130:
 - Paramètres → Appareils et services → Entités
@@ -626,7 +629,8 @@ Marketplace proposera alors les versions préliminaires de Neviweb130.
 L'updater de Neviweb130 présentera aussi les versions bêta en les affichant de manière spécifique pour s'assurer que
 l'utilisateur sait de quoi il s'agit.
 
-## Compteur de requêtes quotidiennes Neviweb
+## Compteur de requetes quotidiennes Neviweb
+
 Comme Sinopé est de plus en plus pointilleux sur le nombre de requêtes par jour, la limite est fixée à 30000. Si vous atteignez cette limite, vous
 serez déconnecté jusqu'à minuit. C'est très mauvais si vous possédez de nombreux appareils ou si vous développez sur neviweb130.
 J'ai ajouté un compteur de requêtes Neviweb quotidien qui est réinitialisé à 0 à minuit et qui survit à un  redémarrage de HA. Cela crée un
@@ -634,7 +638,7 @@ sensor `sensor.neviweb130_daily_requests` qui augmentent à chaque requête : mi
 Le capteur survit au redémarrage de HA et est remis à 0 à minuit tous les soirs.
 
 De cette façon, il est possible d'améliorer votre `scan_interval` pour obtenir la fréquence la plus élevée sans dépasser la limite.
-Lorsqu'il atteint 25 000 requêtes, neviweb130 enverra une notification. A terme, cette limite d'avertissement sera configurable.
+Lorsqu'il atteint 25 000 requêtes, neviweb130 enverra une notification. Cette limite d'avertissement est configurable vis les options dans le config_flow.
 
 ## Execution de plusieurs instances de neviweb130 pour gerer differents comptes Neviweb.
 > Cette section fonctionne toujours mais comme Neviweb130 prend désormais directement en charge le multi-compte, elle devient obsolète.

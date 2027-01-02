@@ -389,12 +389,12 @@ def create_attribute_selects(hass, entry, data, coordinator, device_registry):
                                 device_name=device_name,
                                 attribute=attribute,
                                 device_id=device_id,
-                                attr_info={
-                                    "identifiers": device_entry.identifiers,
-                                    "name": device_entry.name,
-                                    "manufacturer": device_entry.manufacturer,
-                                    "model": device_entry.model,
-                                },
+                                attr_info=DeviceInfo(
+                                    identifiers=device_entry.identifiers,
+                                    name=device_entry.name,
+                                    manufacturer=device_entry.manufacturer,
+                                    model=device_entry.model,
+                                ),
                                 coordinator=coordinator,
                                 entity_description=desc,
                                 entry=entry,
@@ -509,6 +509,10 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
         self._device_id = device_id
         self._attribute = attribute
         self._attr_unique_id = f"{entry.entry_id}_{self._device_id}_{entity_description.key}"
+        self._attr_extra_state_attributes = {
+            "unique_id": self._attr_unique_id,
+            "device_id": self._device_id,
+        }
         self._attr_device_info = attr_info
         self._current_option: str | None = None
         self.entity_description = entity_description
@@ -516,11 +520,6 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
         self._attr_translation_key = entity_description.translation_key
         if entity_description.options is not None:
             self._attr_options = entity_description.options
-
-    @property
-    def unique_id(self):
-        """Return a unique ID."""
-        return self._attr_unique_id
 
     @property
     def model(self) -> str | None:
@@ -595,11 +594,6 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
                 self._id,
             )
             return None
-
-    @property
-    def extra_state_attributes(self):
-        """Return the state attributes of the select."""
-        return {"device_id": self._attr_unique_id}
 
     async def async_select_option(self, option: str) -> None:
         """Change the selected select option if Neviweb accepts it."""
