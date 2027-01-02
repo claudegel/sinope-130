@@ -41,16 +41,15 @@ repos:
       - id: codespell
         exclude: .*_fr\.md$
 
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v2.4.1
-    hooks:
-      - id: mypy
-        additional_dependencies:
-          - homeassistant-stubs
-          - types-requests
-
   - repo: local
     hooks:
+      # Same mypy and stubs as the mypy workflow, from uv.lock
+      - id: mypy
+        name: mypy
+        entry: uv run --frozen --only-group ci mypy .
+        language: system
+        types: [python]
+        pass_filenames: false
       - id: update-version
         name: update version
         exclude: .*

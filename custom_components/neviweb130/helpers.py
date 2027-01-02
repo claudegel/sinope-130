@@ -793,7 +793,7 @@ class Neviweb130SensorEntityDescription(SensorEntityDescription):
     value_fn: Callable[[Any], Any] | None = None
     signal: str = ""
     icon: str | None = None
-    state_class: str | None = "measurement"
+    state_class: SensorStateClass | None = SensorStateClass.MEASUREMENT
     device_class: SensorDeviceClass | None = None
     native_unit_of_measurement: str | None = None
     unit_class: str | None = None
@@ -1384,7 +1384,7 @@ def ignore_early_update(
     name: str,
     last_change: float | None,
     attrib: str,
-    data: float | int | str | bool,
+    data: float | int | str | bool | None,
 ) -> bool:
     """Return True if attribute update should be ignored because update is too early."""
 

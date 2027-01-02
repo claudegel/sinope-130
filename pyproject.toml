@@ -14,11 +14,15 @@ repository = "https://github.com/claudegel/sinope-130"
 dev = [
     "isal~=1.8.0",
     "pre-commit",
+    "types-aiofiles",
+    "types-Markdown",
     "types-requests~=2.32.4",
     "homeassistant-stubs~=2025.11.2",
 ]
 ci = [
     "mypy",
+    "types-aiofiles",
+    "types-Markdown",
     "types-requests~=2.32.4",
     "homeassistant-stubs~=2025.11.2",
 ]

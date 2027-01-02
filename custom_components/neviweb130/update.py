@@ -9,10 +9,11 @@ import shutil
 import tempfile
 import zipfile
 from datetime import timedelta
+from functools import partial
 from typing import Any
 
 import aiohttp
-import markdown  # type: ignore[import-untyped]
+import markdown
 from awesomeversion import (
     AwesomeVersion,
     AwesomeVersionCompareException,
@@ -588,10 +589,7 @@ class Neviweb130UpdateEntity(UpdateEntity):
 
                 if await self.hass.async_add_executor_job(os.path.isdir, src):
 
-                    def _copytree_src_dst() -> None:
-                        shutil.copytree(src, dst, dirs_exist_ok=True)
-
-                    await self.hass.async_add_executor_job(_copytree_src_dst)
+                    await self.hass.async_add_executor_job(partial(shutil.copytree, src, dst, dirs_exist_ok=True))
                 else:
                     await self.hass.async_add_executor_job(shutil.copy2, src, dst)
 

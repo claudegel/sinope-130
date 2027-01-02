@@ -430,7 +430,7 @@ SENSOR_TYPES: tuple[Neviweb130SensorEntityDescription, ...] = (
     Neviweb130SensorEntityDescription(
         key="room_humidity",
         device_class=SensorDeviceClass.HUMIDITY,
-        state_class="measurement",
+        state_class=SensorStateClass.MEASUREMENT,
         translation_key="humidity",
         value_fn=lambda data: data["room_humidity"],
         signal=SIGNAL_EVENTS_CHANGED,
