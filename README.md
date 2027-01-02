@@ -503,6 +503,8 @@ Home Assistant standards. Configuration via **configuration.yaml** is now obsole
   - logging: logs only
   - Notification: receive a notification upon device disconnection
   - Both: "Notification" plus "logging"
+- Update_method, default 'neviweb130' other option 'marketplace'. Upon selection, the corresponding update card will be activated.
+  The other one will be hidden.
 - Device ID to update in safe mode. For problematic devices (Wi-Fi?)
 
 Then, Neviweb130-V2 is reloaded and will begin retrieving the Neviweb devices.
@@ -593,14 +595,14 @@ Neviweb130 now include a complete update system that include:
   - rollback_status: If an update fail, last active version will be rolled back.
   - update_percentage: Show a slider for update process followup.
 
-You will need to deactivate Marketplace update card or you will get two updates notifications with two updates cards.
-This can be done in Parameters → Devices and Services → Entities. Search for 'Neviweb130' entities and locate
-**update.sinope_neviweb130_update**. Click on the entity → Configuration gear and deactivate `Visible` option.
-Don't deactivate this for **update.neviweb130_update** which is the updater of neviweb130.
-It will still be possible to do manual update or download neviweb130 via Marketplace.
+Now we have added a new parameter in config_flow, **update_method** to let the user select which update card he want to use. Default 
+option is 'neviweb130' but user may select option 'marketplace'. Once selected, neviweb130 will reload automatically.
+No need to restart Home Assistant.
+If option neviweb130 is selected, the Marketplace update card visibility, **update.sinope_neviweb130_update** will be hidden.
+if marketplace is selected, the neviweb130 update platform won't be loaded and **update.neviweb130_update** won't be
+available.
 
-You can also wait for a new update and select Marketplace update card. Then clic on the configuration button and deactivate the
-`Visible` option.
+It will still be possible to do manual update or download neviweb130 via Marketplace.
 
 To receive beta / pre-release versions, Sinope Neviweb130 pre-release, **switch.sinope_neviweb130_pre_release**
 must be turned on, It is off by default:
