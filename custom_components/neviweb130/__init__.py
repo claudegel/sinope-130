@@ -161,12 +161,15 @@ from .const import (
     CONF_PREFIX,
     CONF_SAFE_MODE,
     CONF_STAT_INTERVAL,
+    CONF_UPDATE_METHOD,
+    DEFAULT_UPDATE_METHOD,
     DOMAIN,
     HAVE_BEDROOM_BACKLIGHT,
     MODE_EM_HEAT,
     MODE_MANUAL,
     NEVIWEB_ERROR_MESSAGES,
     STARTUP_MESSAGE,
+    UPDATE_METHOD_NEVIWEB130,
     VERSION,
 )
 from .helpers import (
@@ -228,6 +231,16 @@ def migrate_entity_unique_id(hass: HomeAssistant):
 
     # All platforms will wait for this asynchronously, before loading anything.
     hass.data[DOMAIN]["data"].migration_done.set()
+
+
+@callback
+def remove_update_entity(hass: HomeAssistant) -> None:
+    """Remove the built-in updater entity."""
+    registry = entity_registry.async_get(hass)
+    entity_id = registry.async_get_entity_id(Platform.UPDATE, DOMAIN, "neviweb130_update")
+    if entity_id:
+        registry.async_remove(entity_id)
+        _LOGGER.debug("Removed %s", entity_id)
 
 
 def setup(hass: HomeAssistant, hass_config: dict[str, Any]) -> bool:
@@ -292,6 +305,12 @@ def setup(hass: HomeAssistant, hass_config: dict[str, Any]) -> bool:
 
     _LOGGER.debug("Setting safe mode to: %s", hass.data[DOMAIN]["safe_mode"])
 
+    update_method = hass_config[DOMAIN].get(CONF_UPDATE_METHOD, DEFAULT_UPDATE_METHOD)
+    _LOGGER.debug("Setting update method to: %s", update_method)
+    self_update = update_method == UPDATE_METHOD_NEVIWEB130
+    if not self_update:
+        hass.add_job(remove_update_entity, hass)
+
     async def fetch_latest_release() -> tuple[str, str, str] | None:
         """Fetch the latest GitHub release."""
         url = "https://api.github.com/repos/claudegel/sinope-130/releases/latest"
@@ -336,14 +355,16 @@ def setup(hass: HomeAssistant, hass_config: dict[str, Any]) -> bool:
             entity._release_summary = entity.release_summary
             entity.async_write_ha_state()
 
-    hass.loop.call_soon_threadsafe(hass.async_create_task, async_init_update())
+    if self_update:
+        hass.loop.call_soon_threadsafe(hass.async_create_task, async_init_update())
 
     discovery.load_platform(hass, Platform.CLIMATE, DOMAIN, {}, hass_config)
     discovery.load_platform(hass, Platform.LIGHT, DOMAIN, {}, hass_config)
     discovery.load_platform(hass, Platform.SWITCH, DOMAIN, {}, hass_config)
     discovery.load_platform(hass, Platform.SENSOR, DOMAIN, {}, hass_config)
     discovery.load_platform(hass, Platform.VALVE, DOMAIN, {}, hass_config)
-    discovery.load_platform(hass, Platform.UPDATE, DOMAIN, {}, hass_config)
+    if self_update:
+        discovery.load_platform(hass, Platform.UPDATE, DOMAIN, {}, hass_config)
 
     return True
 
