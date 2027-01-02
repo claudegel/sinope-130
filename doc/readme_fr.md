@@ -197,7 +197,8 @@ Il existe deux méthodes pour installer ce composant personnalisé :
   - Neviweb130 est compatible avec Home Assistant Marketplace.
 
 - **Manuellement via téléchargement direct**:
-  - Téléchargez le fichier zip de ce référentiel en utilisant le bouton de téléchargement vert en haut à droite.
+  - Téléchargez `sinope-130-vX.Y.Z.zip` parmi les fichiers de la version voulue sur la [page des versions](https://github.com/claudegel/sinope-130/releases).
+    Le système de mise à jour intégré est désactivé par défaut dans les archives « Source code ».
   - Extrayez le fichier zip sur votre ordinateur, puis copiez l'intégralité du dossier « custom_components » dans votre Home Assistant
     Répertoire `config` (où vous pouvez trouver votre fichier `configuration.yaml`).
   - Votre répertoire de configuration devrait ressembler à ceci :

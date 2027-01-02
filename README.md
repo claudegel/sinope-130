@@ -193,7 +193,8 @@ There are two methods to install this custom component:
   - This repository is compatible with the Home Assistant Marketplace
   - In Settings → Marketplace, install 'Sinope Neviweb130' (neviweb130), and use the configuration.yaml example below.
 - **Manually via direct download**:
-  - Download the zip file of this repository using the top right, green download button.
+  - Download `sinope-130-vX.Y.Z.zip` from the assets of the version you want on the [releases page](https://github.com/claudegel/sinope-130/releases).
+    The built-in updater is off by default in the "Source code" archives.
   - Extract the zip file on your computer, then copy the entire `custom_components` folder inside your Home Assistant
     `config` directory (where you can find your `configuration.yaml` file).
   - Your config directory should look like this:

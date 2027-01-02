@@ -68,6 +68,17 @@ CONF_REQUEST_LIMIT = "request_limit"
 CONF_UPDATE_INTERVAL = "update_check_interval"
 DEFAULT_REQUEST_LIMIT = 25000
 DEFAULT_UPDATE_INTERVAL = "6h"
+
+CONF_UPDATE_METHOD = "update_method"
+UPDATE_METHOD_MARKETPLACE = "marketplace"
+UPDATE_METHOD_NEVIWEB130 = "neviweb130"
+# install_defaults.json is only in the release zip
+try:
+    with (_LOADER_PATH.parent / "install_defaults.json").open(encoding="utf-8") as json_file:
+        DEFAULT_UPDATE_METHOD = str(json.load(json_file)["update_method"])
+except (OSError, ValueError, KeyError, TypeError):
+    DEFAULT_UPDATE_METHOD = UPDATE_METHOD_MARKETPLACE
+
 # Delay (seconds) during which device attributes updates are ignored after a local change.
 UPDATE_PROTECTION_DELAY = 10  # seconds
 MAX_PREFIX_LENGTH = 20

@@ -23,14 +23,18 @@ from homeassistant.components.update import UpdateEntity, UpdateEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_UPDATE_INTERVAL,
+    CONF_UPDATE_METHOD,
     DEFAULT_UPDATE_INTERVAL,
+    DEFAULT_UPDATE_METHOD,
     DOMAIN,
+    UPDATE_METHOD_NEVIWEB130,
     VERSION,
 )
 from .helpers import build_update_summary, has_breaking_changes, translate_error
@@ -97,6 +101,13 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
+    if entry.options.get(CONF_UPDATE_METHOD, DEFAULT_UPDATE_METHOD) != UPDATE_METHOD_NEVIWEB130:
+        registry = er.async_get(hass)
+        if entity_id := registry.async_get_entity_id("update", DOMAIN, f"{DOMAIN}_{entry.entry_id}_update"):
+            registry.async_remove(entity_id)
+        _LOGGER.debug("Update method is not %s, built-in updater not loaded", UPDATE_METHOD_NEVIWEB130)
+        return
+
     entity = Neviweb130UpdateEntity(hass, entry)
     async_add_entities([entity])
 
