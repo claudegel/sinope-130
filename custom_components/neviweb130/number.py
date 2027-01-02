@@ -265,7 +265,7 @@ NUMBER_TYPES: Final[tuple[Neviweb130NumberEntityDescription, ...]] = (
 
 def get_attributes_for_model(model):
     """Select entity attributes specific for this model."""
-    result =  MODEL_ATTRIBUTES.get(model, {}).get("number", [])
+    result = MODEL_ATTRIBUTES.get(model, {}).get("number", [])
     _LOGGER.debug("Number entities found for model %s = %s", model, result)
     return result
 
