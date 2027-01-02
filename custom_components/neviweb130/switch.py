@@ -513,12 +513,12 @@ def create_attribute_switch(hass, entry, data, coordinator, device_registry):
                                 device_type="",
                                 attribute=attribute,
                                 device_id=device_id,
-                                attr_info={
-                                    "identifiers": device_entry.identifiers,
-                                    "name": device_entry.name,
-                                    "manufacturer": device_entry.manufacturer,
-                                    "model": device_entry.model,
-                                },
+                                attr_info=DeviceInfo(
+                                    identifiers=device_entry.identifiers,
+                                    name=device_entry.name,
+                                    manufacturer=device_entry.manufacturer,
+                                    model=device_entry.model,
+                                ),
                                 coordinator=coordinator,
                                 entity_description=desc,
                                 entry=entry,
@@ -2218,12 +2218,16 @@ class Neviweb130WifiTankPowerSwitch(Neviweb130Switch):
                             id=self._id,
                             sku=self._sku,
                         )
-                        await async_notify_critical(
-                            self.hass,
-                            msg,
-                            title=f"Neviweb130 integration {VERSION}",
-                            notification_id="neviweb130_error_code",
-                        )
+                        if self._notify == "notification" or self._notify == "both":
+                            await async_notify_critical(
+                                self.hass,
+                                msg,
+                                title=f"Neviweb130 integration {VERSION}",
+                                notification_id="neviweb130_error_code",
+                            )
+                        if self._notify == "logging" or self._notify == "both":
+                            _LOGGER.debug(msg)
+
                     else:
                         self._error_code = 0
                     if ATTR_DRSTATUS in device_data:
@@ -2471,7 +2475,7 @@ class Neviweb130ControllerSwitch(Neviweb130Switch):
                         self._have_stat = False
                         if ATTR_DRSTATUS in device_data:
                             self._drstatus_active = device_data[ATTR_DRSTATUS][ATTR_DRACTIVE]
-                            self._drstatus_onOff = device_data[ATTR_DRSTATUS][ATTR_ONOFF]
+                            self._drstatus_onoff = device_data[ATTR_DRSTATUS][ATTR_ONOFF]
 
                         self._have_stat = False
                 else:
@@ -2549,7 +2553,7 @@ class Neviweb130ControllerSwitch(Neviweb130Switch):
                     "input2_status": self._input2_status,
                     "onOff2": self._onoff2,
                     "eco_status": self._drstatus_active,
-                    "eco_onOff": self._drstatus_onOff,
+                    "eco_onOff": self._drstatus_onoff,
                     "input1_on_delay": self._input_1_on_delay,
                     "input2_on_delay": self._input_2_on_delay,
                     "input1_off_delay": self._input_1_off_delay,
@@ -2641,13 +2645,12 @@ class Neviweb130DeviceAttributeSwitch(CoordinatorEntity[Neviweb130Coordinator], 
         self._attr_icon = entity_description.icon
         self._attr_device_class = entity_description.device_class
         self._attr_unique_id = f"{entry.entry_id}_{self._device_id}_{entity_description.key}"
+        self._attr_extra_state_attributes = {
+            "unique_id": self._attr_unique_id,
+            "device_id": self._device_id,
+        }
 
         _LOGGER.debug("device = %s", self._device)
-
-    @property
-    def unique_id(self):
-        """Return a unique ID."""
-        return self._attr_unique_id
 
     @property
     def is_zb_valve(self):
@@ -2672,11 +2675,6 @@ class Neviweb130DeviceAttributeSwitch(CoordinatorEntity[Neviweb130Coordinator], 
         if device_obj and self._attribute in device_obj:
             return bool(device_obj.get(self._attribute))
         return False
-
-    @property
-    def extra_state_attributes(self) -> dict:
-        """Return the state attributes of the switch."""
-        return {"device_id": self._attr_unique_id}
 
     async def _set_state(self, state: bool):
         """Set attribute state true or False."""
