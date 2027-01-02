@@ -290,6 +290,7 @@ from .helpers import (
 from .schema import (
     AUX_HEATING,
     FAN_SPEED,
+    FAN_SPEED_5,
     FULL_SWING,
     FULL_SWING_OFF,
     HA_TO_NEVIWEB_FAN_SPEED,
@@ -2701,7 +2702,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         if self._is_HP or self._is_h_c:
             return FAN_SPEED
         elif self._is_WHP:
-            return HP_FAN_SPEED
+            return FAN_SPEED_5 if self._device_model in ("6814", "6815") else HP_FAN_SPEED
         else:
             return None
 

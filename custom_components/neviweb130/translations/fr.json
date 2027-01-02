@@ -449,7 +449,7 @@
           "unlock": "Déverrouillé",
           "unlocked": "Déverrouillé",
           "partialLock": "Limité",
-          "partiallyLocked": "Limité"
+          "partiallylocked": "Limité"
         }
       },
       "language": {
@@ -527,7 +527,12 @@
         }
       },
       "sensor_mode": {
-        "name": "Mode Capteur"
+        "name": "Mode Capteur",
+        "state": {
+          "airbyfloor": "Ambiante (plancher)",
+          "roombyfloor": "Ambiante (pièce)",
+          "floor": "Plancher"
+        }
       },
       "system_mode": {
         "name": "Mode système",
@@ -542,7 +547,7 @@
         "state": {
           "locked": "Verrouillé",
           "unlocked": "Déverrouillé",
-          "partiallyLocked": "Limité"
+          "partiallylocked": "Limité"
         }
       },
       "tank_height": {
@@ -585,17 +590,17 @@
         "name": "Protection Température",
         "state": {
           "off": "Off",
-          "45_C": "45°C",
-          "46_C": "46°C",
-          "47_C": "47°C",
-          "48_C": "48°C",
-          "49_C": "49°C",
-          "50_C": "50°C",
-          "51_C": "51°C",
-          "52_C": "52°C",
-          "53_C": "53°C",
-          "54_C": "54°C",
-          "55_C": "55°C"
+          "45": "45°C",
+          "46": "46°C",
+          "47": "47°C",
+          "48": "48°C",
+          "49": "49°C",
+          "50": "50°C",
+          "51": "51°C",
+          "52": "52°C",
+          "53": "53°C",
+          "54": "54°C",
+          "55": "55°C"
         }
       },
       "time_format": {
@@ -611,12 +616,15 @@
       "timer2": {
         "name": "Minuterie 2"
       },
-      "whc_fan_speed": {
+      "whp_fan_speed": {
         "name": "Vitesse ventilateur HP",
         "state": {
+          "off": "Arrêt",
           "auto": "Auto",
           "high": "Haut",
+          "medium-high": "Médium-haut",
           "medium": "Médium",
+          "low-medium": "Bas-médium",
           "low": "Bas"
         }
       },

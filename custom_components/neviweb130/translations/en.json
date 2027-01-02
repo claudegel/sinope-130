@@ -527,7 +527,12 @@
         }
       },
       "sensor_mode": {
-        "name": "Sensor Mode"
+        "name": "Sensor Mode",
+        "state": {
+          "airbyfloor": "Ambient (by floor)",
+          "roombyfloor": "Ambient (by room)",
+          "floor": "Floor"
+        }
       },
       "system_mode": {
         "name": "System mode",
@@ -611,12 +616,15 @@
       "timer2": {
         "name": "Timer 2"
       },
-      "whc_fan_speed": {
+      "whp_fan_speed": {
         "name": "HP Fan Speed",
         "state": {
+          "off": "Off",
           "auto": "Auto",
           "high": "High",
+          "medium-high": "Medium-high",
           "medium": "Medium",
+          "low-medium": "Low-medium",
           "low": "Low"
         }
       },

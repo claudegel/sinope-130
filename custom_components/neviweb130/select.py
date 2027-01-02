@@ -33,10 +33,12 @@ from .schema import (
     COLOR_LIST,
     CONTROLLED_VALUE,
     DISPLAY_LIST,
+    FAN_SPEED_5,
     FLOOR_MODE,
     FLOW_DURATION,
     FLOW_MODEL,
     FLOW_OPTION,
+    FUEL_LIST,
     GAUGE_LIST,
     HA_TO_NEVIWEB_OPTION,
     HC_DISPLAY_LIST,
@@ -65,6 +67,23 @@ from .schema import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# Select options and their translation keys
+NEVIWEB_TO_HA_SELECT_KEY = {
+    value: value.lower().replace(" ", "_")
+    for value in (
+        *CONTROLLED_VALUE,
+        *FLOOR_MODE,
+        *FLOW_MODEL,
+        *FLOW_OPTION,
+        *TANK_HEIGHT,
+        *TANK_VALUE,
+        "autoBypass",
+        "exteriorTemperature",
+        "partiallyLocked",
+    )
+}
+HA_SELECT_KEY_TO_NEVIWEB = {option: value for value, option in NEVIWEB_TO_HA_SELECT_KEY.items()}
 
 
 @dataclass(frozen=True)
@@ -287,7 +306,7 @@ SELECT_TYPES: Final[tuple[Neviweb130SelectEntityDescription, ...]] = (
         key="tank_type",
         icon="mdi:cup-water",
         translation_key="tank_type",
-        options=BATT_TYPE_LIST,
+        options=FUEL_LIST,
     ),
     Neviweb130SelectEntityDescription(
         key="system_mode",
@@ -514,8 +533,11 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
         self.entity_description = entity_description
         self._attr_icon = entity_description.icon
         self._attr_translation_key = entity_description.translation_key
-        if entity_description.options is not None:
-            self._attr_options = entity_description.options
+        options = entity_description.options
+        if attribute == "whp_fan_speed" and device["signature"]["model"] in (6814, 6815):
+            options = FAN_SPEED_5
+        if options is not None:
+            self._attr_options = [NEVIWEB_TO_HA_SELECT_KEY.get(value, value) for value in options]
 
     @property
     def unique_id(self):
@@ -574,7 +596,7 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
         device_obj = self.coordinator.data.get(self._id)
 
         if device_obj and self._attribute in device_obj:
-            value = device_obj[self._attribute]
+            value = NEVIWEB_TO_HA_SELECT_KEY.get(device_obj[self._attribute], device_obj[self._attribute])
 
             if value not in self.options:
                 _LOGGER.warning(
@@ -611,10 +633,11 @@ class Neviweb130DeviceAttributeSelect(CoordinatorEntity[Neviweb130Coordinator], 
 
         handler = self._ATTRIBUTE_METHODS.get(self._attribute)
         if handler:
-            success = await handler(self, option)
+            value = HA_SELECT_KEY_TO_NEVIWEB.get(option, option)
+            success = await handler(self, value)
             if success:
                 self._current_option = option
-                self._device[self._attribute] = option
+                self._device[self._attribute] = value
                 self.async_write_ha_state()
                 await self.coordinator.async_request_refresh()
             else:
