@@ -19,7 +19,7 @@
           "safe_mode": "Optionel, Indiquez l’identifiant de l’appareil à mettre à jour en mode sans échec ou '-'."
         }
       },
-      "reconfigure":{
+      "reconfigure": {
         "title": "Neviweb130: reconfiguration.",
         "description": "Modifier les informations pour la connexion à Neviweb: nom d'utilisateur (courriel), mot de passe, emplacements (utiliser les champs emplacement, emplacement 2 et emplacement 3 si vous avez plusieurs emplacements ou laissez vide pour qu'ils soient détectés automatiquement), (mettre _ pour ne pas détecter), Intervalle de scan, support pour Homekit, notifications et safe_mode.\n(* = requis), Cliquez sur le bouton ? pour l’aide et documentation.",
         "data": {
@@ -38,7 +38,7 @@
       }
     },
     "abort": {
-      "already_configured": "[%key:common::config_flow::abort::already_configured_service%]",
+      "already_configured": "Ce service est déjà configuré.",
       "already_configured_for_this_user": "Une configuration existe déjà pour ce compte Neviweb.",
       "Max_three_instances_allowed": "Vous ne pouvez pas ajouter plus de trois instances de cette intégration."
     },
@@ -47,7 +47,7 @@
       "bad_network_name": "Le nom d'emplacement ne peut contenir de caractères accentués.",
       "cannot_connect": "Le test de connection à neviweb a échoué, vérifier le courriel et le mot de passe.",
       "invalid_user_email": "Le courriel fournit est invalide.",
-      "unknown": "[%key:common::config_flow::error::unknown%]",
+      "unknown": "Erreur inattendue.",
       "empty_folder": "Le dossier ne peut pas être vide.",
       "invalid_characters": "Le dossier contient des caractères invalides.",
       "folder_not_found": "Le dossier {folder} n'existe pas.",
@@ -420,13 +420,6 @@
           "fs4222": "FS4222"
         }
       },
-      "flow_unit": {
-        "name": "Unité du débitmètre",
-        "state": {
-          "liter": "Litre",
-          "cubic_meter": "Mètre Cube"
-        }
-      },
       "fuel_alert": {
         "name": "Alerte Carburant"
       },
@@ -677,17 +670,8 @@
       "cool_stage2_hourly_total_count": {
         "name": "refroidissement étape 2 décompte horaire total"
       },
-      "daily_flow": {
-        "name": "Consommation d'eau du jour en cours"
-      },
-      "daily_flow_count": {
-        "name": "Débit quotidien"
-      },
-      "daily_kwh": {
-        "name": "Énergie du jour en cours"
-      },
-      "daily_kwh_count": {
-        "name": "Énergie quotidienne"
+      "daily_usage": {
+        "name": "Consommation quotidienne"
       },
       "emergency_heat_hourly_count": {
         "name": "Chauffage d'urgence décompte horaire"
@@ -722,32 +706,14 @@
       "heat_stage2_hourly_total_count": {
         "name": "Chaufage Étape 2 décompte horaire total"
       },
-      "hourly_flow": {
-        "name": "Consommation d'eau de la dernière heure"
-      },
-      "hourly_flow_count": {
-        "name": "Débit Horaire"
-      },
-      "hourly_kwh": {
-        "name": "Énergie de la dernière heure"
-      },
-      "hourly_kwh_count": {
-        "name": "Énergie Horaire"
+      "hourly_usage": {
+        "name": "Consommation horaire"
       },
       "humidity": {
         "name": "Humidité"
       },
-      "monthly_flow": {
-        "name": "Consommation d'eau du mois en cours"
-      },
-      "monthly_flow_count": {
-        "name": "Débit Mensuel"
-      },
-      "monthly_kwh": {
-        "name": "Énergie du mois en cours"
-      },
-      "monthly_kwh_count": {
-        "name": "Énergie Mensuelle"
+      "monthly_usage": {
+        "name": "Consommation mensuelle"
       },
       "motor_position": {
         "name": "Position moteur"
@@ -773,11 +739,8 @@
       "sensor_temperature": {
         "name": "Température détecteur"
       },
-      "total_flow_count": {
-        "name": "Débit Total"
-      },
-      "total_kwh_count": {
-        "name": "Énergie totale"
+      "total_usage": {
+        "name": "Consommation totale"
       },
       "valve_closure": {
         "name": "Fermeture de la Valve",
@@ -787,7 +750,7 @@
           "water": "Fuite d'eau"
         }
       },
-      "water_temperature":{
+      "water_temperature": {
         "name": "Température de l'eau"
       },
       "wattage": {
@@ -801,6 +764,9 @@
       },
       "wifirssi": {
         "name": "Signal Strength"
+      },
+      "yearly_usage": {
+        "name": "Consommation annuelle"
       }
     },
     "switch": {
@@ -861,7 +827,6 @@
         }
       }
     },
-
     "set_light_keypad_lock": {
       "name": "Verrouillage du clavier de l’éclairage",
       "description": "Verrouille ou déverrouille le clavier d’un appareil d’éclairage ou d’un gradateur.",
@@ -876,7 +841,6 @@
         }
       }
     },
-
     "set_switch_keypad_lock": {
       "name": "Verrouillage du clavier de l’interrupteur",
       "description": "Verrouille ou déverrouille le clavier d’un interrupteur Zigbee.",
@@ -891,7 +855,6 @@
         }
       }
     },
-
     "set_light_timer": {
       "name": "Définir la minuterie d’éclairage",
       "description": "Définit une minuterie pour un appareil d’éclairage. L’appareil s’éteindra après le délai choisi.",
@@ -906,7 +869,6 @@
         }
       }
     },
-
     "set_switch_timer": {
       "name": "Définir la minuterie de l’interrupteur",
       "description": "Définit une minuterie pour un interrupteur. L’appareil s’éteindra après le délai choisi.",
@@ -921,7 +883,6 @@
         }
       }
     },
-
     "set_switch_timer2": {
       "name": "Définir la minuterie 2 de l’interrupteur",
       "description": "Définit la minuterie secondaire (timer2) pour les interrupteurs multi‑contrôleurs.",
@@ -936,7 +897,6 @@
         }
       }
     },
-
     "set_switch_power_timer": {
       "name": "Définir la minuterie de puissance",
       "description": "Définit une minuterie pour les interrupteurs RM3250ZB. L’appareil s’éteindra après le délai choisi.",
@@ -951,7 +911,6 @@
         }
       }
     },
-
     "set_switch_temp_alert": {
       "name": "Définir l’alerte de température",
       "description": "Configure l’alerte de basse température pour l’interrupteur MC3100ZB.",
@@ -966,7 +925,6 @@
         }
       }
     },
-
     "set_time_format": {
       "name": "Définir le format de l’heure",
       "description": "Définit le format horaire de l’appareil (12 h ou 24 h).",
@@ -981,7 +939,6 @@
         }
       }
     },
-
     "set_temperature_format": {
       "name": "Définir le format de température",
       "description": "Définit le format de température (Celsius ou Fahrenheit).",
@@ -996,7 +953,6 @@
         }
       }
     },
-
     "set_led_indicator": {
       "name": "Définir la couleur du témoin lumineux",
       "description": "Définit la couleur du témoin lumineux selon l’état de la lumière (allumée/éteinte).",
@@ -1015,7 +971,6 @@
         }
       }
     },
-
     "set_led_on_intensity": {
       "name": "Définir l’intensité du témoin allumé",
       "description": "Définit l’intensité du témoin lumineux lorsque la lumière est allumée.",
@@ -1030,7 +985,6 @@
         }
       }
     },
-
     "set_led_off_intensity": {
       "name": "Définir l’intensité du témoin éteint",
       "description": "Définit l’intensité du témoin lumineux lorsque la lumière est éteinte.",
@@ -1045,7 +999,6 @@
         }
       }
     },
-
     "set_light_min_intensity": {
       "name": "Définir l’intensité minimale",
       "description": "Définit l’intensité minimale d’un gradateur.",
@@ -1060,7 +1013,6 @@
         }
       }
     },
-
     "set_second_display": {
       "name": "Définir l’affichage secondaire",
       "description": "Définit l’affichage secondaire du thermostat (température extérieure ou consigne).",
@@ -1075,7 +1027,6 @@
         }
       }
     },
-
     "set_backlight": {
       "name": "Définir le rétroéclairage",
       "description": "Définit le mode de rétroéclairage de l’appareil.",
@@ -1090,7 +1041,6 @@
         }
       }
     },
-
     "set_wattage": {
       "name": "Définir une puissance forcée",
       "description": "Configurez une valeur de puissance de substitution pour un éclairage ou un variateur.",
@@ -1105,7 +1055,6 @@
         }
       }
     },
-
     "set_setpoint_max": {
       "name": "Définir la consigne maximale",
       "description": "Définir la température de consigne maximale pour l'appareil de chauffage de la pièce.",
@@ -1120,7 +1069,6 @@
         }
       }
     },
-
     "set_setpoint_min": {
       "name": "Définir la consigne minimale",
       "description": "Définir la température de consigne minimale pour l'appareil de chauffage de la pièce.",
@@ -1135,7 +1083,6 @@
         }
       }
     },
-
     "set_room_setpoint_away": {
       "name": "Définir la consigne de chauffage d'absence",
       "description": "Définir la température de consigne pour tous les thermostats Wi-Fi.",
@@ -1150,7 +1097,6 @@
         }
       }
     },
-
     "set_cool_setpoint_away": {
       "name": "Définir la consigne de climatisation en absence",
       "description": "Définir la température de consigne de refroidissement pour les thermostats TH6xxxWF et HP6000WF.",
@@ -1165,7 +1111,6 @@
         }
       }
     },
-
     "set_floor_air_limit": {
       "name": "Définir la limite ambiante pour le sol",
       "description": "Définir la température ambiante maximale du thermostat de plancher.",
@@ -1180,7 +1125,6 @@
         }
       }
     },
-
     "set_sensor_closure_action": {
       "name": "Définir l’action de fermeture du capteur",
       "description": "Configurer l'action de fermeture associée au capteur de fuite d'eau. Concerne uniquement les capteurs de fuite connectés directement à une vanne Sedna.",
@@ -1195,7 +1139,6 @@
         }
       }
     },
-
     "set_sensor_leak_alert": {
       "name": "Configurer une alerte de fuite",
       "description": "Activer ou désactiver l’alerte de fuite pour le capteur.",
@@ -1210,7 +1153,6 @@
         }
       }
     },
-
     "set_sensor_temp_alert": {
       "name": "Définir une alerte de température",
       "description": "Activer ou désactiver l’alerte de basse température pour le capteur de fuite.",
@@ -1225,7 +1167,6 @@
         }
       }
     },
-
     "set_valve_alert": {
       "name": "Définir une alerte pour la pile de la vanne",
       "description": "Activer ou désactiver l’alerte de batterie pour la vanne Sedna.",
@@ -1240,7 +1181,6 @@
         }
       }
     },
-
     "set_valve_temp_alert": {
       "name": "Définir une alerte de température pour la vanne",
       "description": "Activer ou désactiver l'alerte de température pour la vanne Sedna.",
@@ -1255,7 +1195,6 @@
         }
       }
     },
-
     "set_early_start": {
       "name": "Activer un démarrage anticipé",
       "description": "Configurer le démarrage anticipé du chauffage sur les thermostats (pour les thermostats Wi-Fi).",
@@ -1270,7 +1209,6 @@
         }
       }
     },
-
     "set_air_floor_mode": {
       "name": "Régler le mode air/sol",
       "description": "Définissez le mode de régulation du thermostat de sol en utilisant la sonde de température ambiante ou la sonde de température au sol.",
@@ -1285,7 +1223,6 @@
         }
       }
     },
-
     "set_phase_control": {
       "name": "Régler le contrôle de phase",
       "description": "Réglez le mode de contrôle de phase du variateur sur « reverse » (fin de phase) ou « forward » (début de phase).",
@@ -1300,7 +1237,6 @@
         }
       }
     },
-
     "set_hvac_dr_options": {
       "name": "Définir les options HVAC DR",
       "description": "Set demand response attributes for thermostats in Éco Sinopé mode",
@@ -1331,7 +1267,6 @@
         }
       }
     },
-
     "set_hvac_dr_setpoint": {
       "name": "Définir la consigne HVAC DR",
       "description": "Set demand response setpoint reduction value for thermostats in Éco Sinopé mode.",
@@ -1350,7 +1285,6 @@
         }
       }
     },
-
     "set_load_dr_options": {
       "name": "Définir les options DR du contrôleur de charge",
       "description": "Définissez les attributs de gestion de la demande pour le contrôleur de charge en mode Éco Sinopé.",
@@ -1373,7 +1307,6 @@
         }
       }
     },
-
     "set_control_onoff": {
       "name": "Définir la sortie du contrôleur",
       "description": "Définissez l'état des sorties « onOff » et « onOff2 » du contrôleur de vanne MC3100ZB.",
@@ -1392,7 +1325,6 @@
         }
       }
     },
-
     "set_auxiliary_load": {
       "name": "Définir la charge auxiliaire",
       "description": "Définissez la charge de chauffage auxiliaire (en watts) pour les thermostats Zigbee de plancher et basse tension.",
@@ -1411,7 +1343,6 @@
         }
       }
     },
-
     "set_cycle_output": {
       "name": "Définir la sortie du cycle",
       "description": "La configuration de l'équipement doit être effectuée par un professionnel. Définissez la durée du cycle principal (en minutes) pour les thermostats basse tension, qu'ils soient de type Wi-Fi ou Zigbee.",
@@ -1426,7 +1357,6 @@
         }
       }
     },
-
     "set_aux_cycle_output": {
       "name": "Définir la sortie du cycle auxiliaireDéfinir la sortie du cycle auxiliaire",
       "description": "La configuration de l’équipement doit être effectuée par un professionnel. Réglez la durée du cycle auxiliaire (en minutes) pour les thermostats basse tension, qu’ils soient de type Wi-Fi ou Zigbee.",
@@ -1441,7 +1371,6 @@
         }
       }
     },
-
     "set_battery_type": {
       "name": "Définir le type de batterie",
       "description": "Définissez le type de pile du détecteur de fuites : alcaline ou au lithium.",
@@ -1456,7 +1385,6 @@
         }
       }
     },
-
     "set_pump_protection": {
       "name": "Configurer la protection de la pompe",
       "description": "Activez ou désactivez la protection de la pompe pour les thermostats basse tension.",
@@ -1471,7 +1399,6 @@
         }
       }
     },
-
     "set_tank_size": {
       "name": "Définir la taille du réservoir",
       "description": "Définir la capacité du ballon d'eau chaude pour le gestionnaire de charge Calypso RM3500ZB.",
@@ -1486,7 +1413,6 @@
         }
       }
     },
-
     "set_controlled_device": {
       "name": "Définir l'appareil contrôlé",
       "description": "Définir le type d'appareil contrôlé par le contrôleur de charge RM3250ZB.",
@@ -1501,7 +1427,6 @@
         }
       }
     },
-
     "set_cool_setpoint_max": {
       "name": "Définir la consigne de refroidissement maximale",
       "description": "Définir la température maximale de consigne pour le refroidissement de la pièce sur les appareils HP6000WF, TH1134ZB-HC, TH6500WF et TH6250WF.",
@@ -1516,7 +1441,6 @@
         }
       }
     },
-
     "set_cool_setpoint_min": {
       "name": "Définir la consigne de refroidissement minimale",
       "description": "Définir la température minimale de consigne pour le refroidissement de la pièce sur les appareils HP6000WF, TH1134ZB-HC, TH6500WF et TH6250WF.",
@@ -1531,7 +1455,6 @@
         }
       }
     },
-
     "set_low_temp_protection": {
       "name": "Définir la protection contre les basses températures",
       "description": "Activez ou désactivez la protection basse température de Calypso. Si la température de l’eau descend en dessous de la valeur choisie (entre 45 et 55 °C), le chauffage se déclenchera automatiquement.",
@@ -1546,7 +1469,6 @@
         }
       }
     },
-
     "set_flow_meter_model": {
       "name": "Définir le modèle de débitmètre",
       "description": "Configurez le modèle de débitmètre Sedna de 2e génération et activez ou désactivez la protection du débitmètre.",
@@ -1561,7 +1483,6 @@
         }
       }
     },
-
     "set_flow_meter_delay": {
       "name": "Définir le délai du débitmètre",
       "description": "Définissez le délai du débitmètre Sedna de 2e génération avant le déclenchement de l'alarme de fuite.",
@@ -1576,7 +1497,6 @@
         }
       }
     },
-
     "set_flow_meter_options": {
       "name": "Définir les options du débitmètre",
       "description": "Définir l'action du débitmètre Sedna de 2e génération en cas de détection de fuite.",
@@ -1595,7 +1515,6 @@
         }
       }
     },
-
     "set_floor_limit_high": {
       "name": "Fixer une limite maximum de température",
       "description": "Définir la température maximum au sol pour l'appareil de régulation thermique.",
@@ -1610,7 +1529,6 @@
         }
       }
     },
-
     "set_floor_limit_low": {
       "name": "Fixer une limite minimum de température",
       "description": "Définir la température minimum au sol pour l'appareil de régulation thermique.",
@@ -1625,7 +1543,6 @@
         }
       }
     },
-
     "set_tank_type": {
       "name": "Définir le type de réservoir",
       "description": "Définir le type de réservoir pour le LM4110-ZB.",
@@ -1640,7 +1557,6 @@
         }
       }
     },
-
     "set_gauge_type": {
       "name": "Définir le type de jauge",
       "description": "Définir le type de jauge pour le LM4110-ZB sur le réservoir de propane ou huile.",
@@ -1655,7 +1571,6 @@
         }
       }
     },
-
     "set_low_fuel_alert": {
       "name": "Définir une alerte de niveau bas",
       "description": "Définir le seuil de niveau bas pour le réservoir de propane.",
@@ -1670,7 +1585,6 @@
         }
       }
     },
-
     "set_tank_height": {
       "name": "Définir la hauteur du réservoir",
       "description": "Définissez la hauteur de la cuve pour le LM4110-ZB sur la cuve à diezel. Le type de cuve doit être réglé au préalable sur « oil ».",
@@ -1685,7 +1599,6 @@
         }
       }
     },
-
     "set_fuel_alert": {
       "name": "Définir une alerte carburant",
       "description": "Configurer l'alerte de carburant (activation/désactivation) pour le LM4110-ZB.",
@@ -1700,7 +1613,6 @@
         }
       }
     },
-
     "set_refuel_alert": {
       "name": "Définir alert ravitaillement",
       "description": "Définir l'alerte de ravitaillement (activation/désactivation) pour le LM4110-ZB.",
@@ -1715,7 +1627,6 @@
         }
       }
     },
-
     "set_battery_alert": {
       "name": "Définir alerte batterie",
       "description": "Activer ou désactiver l’alerte de batterie.",
@@ -1730,7 +1641,6 @@
         }
       }
     },
-
     "set_power_supply": {
       "name": "Configurer l'alimentation",
       "description": "Définir le type d'alimentation pour la vanne Sedna.",
@@ -1745,7 +1655,6 @@
         }
       }
     },
-
     "set_input_output_names": {
       "name": "Noms des E/S",
       "description": "Définissez des noms pour les entrées 1 et 2 ainsi que pour les sorties 1 et 2 du contrôleur multifonction MC3100ZB. Vous pouvez laisser vides les champs dont vous n'avez pas besoin.",
@@ -1772,7 +1681,6 @@
         }
       }
     },
-
     "set_activation": {
       "name": "Activation",
       "description": "Activez ou désactivez les appareils qui ne sont plus connectés, ou qui sont reconnectés, afin d’éviter que Neviweb ne tente d’interroger des appareils indisponibles.",
@@ -1787,7 +1695,6 @@
         }
       }
     },
-
     "set_key_double_up": {
       "name": "Définir l'action pour le double appui",
       "description": "Activer ou désactiver l’action associée à une double pression sur une touche pour le DM2550ZB.",
@@ -1802,7 +1709,6 @@
         }
       }
     },
-
     "set_sensor_type": {
       "name": "Définir le type de capteur",
       "description": "Définir le type de sonde de sol : 10 kΩ ou 12 kΩ.",
@@ -1817,7 +1723,6 @@
         }
       }
     },
-
     "set_remaining_time": {
       "name": "Définir le temps restant",
       "description": "Définissez le temps restant, en secondes, avant que le RM3500xx ne relance le chauffage de l'eau.",
@@ -1832,7 +1737,6 @@
         }
       }
     },
-
     "set_on_off_input_delay": {
       "name": "Définir le délai d’entrée",
       "description": "Réglez le délai d'activation/désactivation des 2 entrées, en le faisant passer de « désactivé » à 3 heures. L'entrée sera transmise après ce délai.",
@@ -1855,7 +1759,6 @@
         }
       }
     },
-
     "set_em_heat": {
       "name": "Activer le chauffage d'urgence",
       "description": "Activez le chauffage d'urgence.",
@@ -1870,7 +1773,6 @@
         }
       }
     },
-
     "set_heat_pump_operation_limit": {
       "name": "Définir la limite de fonctionnement de la pompe à chaleur",
       "description": "La configuration de l'équipement doit être effectuée par un professionnel. Définissez la limite de température extérieure basse pour le fonctionnement de la pompe à chaleur. Cette valeur dépend du modèle de pompe à chaleur.",
@@ -1885,7 +1787,6 @@
         }
       }
     },
-
     "set_cool_lockout_temperature": {
       "name": "Température de verrouillage climatisation",
       "description": "Ne pas autoriser le mode refroidissement de la pompe à chaleur si la température extérieure est inférieure à cette valeur.",
@@ -1900,7 +1801,6 @@
         }
       }
     },
-
     "set_heat_lockout_temperature": {
       "name": "Température de verrouillage du chauffage",
       "description": "Ne pas autoriser le chauffage pour les thermostats enregistrés si la température extérieure est supérieure à ce seuil.",
@@ -1915,7 +1815,6 @@
         }
       }
     },
-
     "set_display_config": {
       "name": "définir_configuration_affichage",
       "description": "Activer/désactiver l'affichage de la pompe à chaleur.",
@@ -1930,7 +1829,6 @@
         }
       }
     },
-
     "set_sound_config": {
       "name": "Configurer le son",
       "description": "Activer/désactiver le son de la pompe à chaleur.",
@@ -1945,7 +1843,6 @@
         }
       }
     },
-
     "set_hc_second_display": {
       "name": "Configurer le deuxième écran (HC)",
       "description": "Configurez l'affichage du second thermostat Neviweb130 (modèle TH1134ZB-HC) pour qu'il indique la température de consigne ou la température extérieure.",
@@ -1960,7 +1857,6 @@
         }
       }
     },
-
     "set_language": {
       "name": "Définir la langue",
       "description": "Définissez la langue d’affichage de l’appareil pour les thermostats Neviweb130 (modèles TH1134ZB-HC, HP6000ZB-xx, TH6500WF, TH6250WF et TH6250WF-PRO).",
@@ -1975,7 +1871,6 @@
         }
       }
     },
-
     "set_reversing_valve_polarity": {
       "name": "Définir la polarité de la vanne d’inversion",
       "description": "Définit la polarité de la vanne d’inversion de la thermopompe. Cette configuration doit être effectuée par un professionnel.",
@@ -1990,7 +1885,6 @@
         }
       }
     },
-
     "set_min_time_on": {
       "name": "Définir le temps minimal ON",
       "description": "Définit le temps minimal pendant lequel l’appareil doit rester allumé avant de pouvoir s’éteindre. Configuration réservée aux professionnels.",
@@ -2017,7 +1911,6 @@
         }
       }
     },
-
     "set_min_time_off": {
       "name": "Définir le temps minimal OFF",
       "description": "Définit le temps minimal pendant lequel l’appareil doit rester éteint avant de pouvoir se rallumer. Configuration réservée aux professionnels.",
@@ -2040,7 +1933,6 @@
         }
       }
     },
-
     "set_heat_interstage_delay": {
       "name": "Définir le délai inter‑étage chauffage",
       "description": "Définit le temps minimal de chauffage avant de permettre l’augmentation du niveau de chauffage. Configuration réservée aux professionnels.",
@@ -2055,7 +1947,6 @@
         }
       }
     },
-
     "set_cool_interstage_delay": {
       "name": "Définir le délai inter‑étage refroidissement",
       "description": "Définit le temps minimal de refroidissement avant de permettre l’augmentation du niveau de refroidissement. Configuration réservée aux professionnels.",
@@ -2070,7 +1961,6 @@
         }
       }
     },
-
     "set_neviweb_status": {
       "name": "Définir l’état Neviweb",
       "description": "Définit l’état global d’occupation Neviweb (maison ou absent) via le GT130.",
@@ -2085,7 +1975,6 @@
         }
       }
     },
-
     "set_climate_neviweb_status": {
       "name": "Définir l’état Neviweb via thermostat",
       "description": "Définit l’état global d’occupation Neviweb (maison ou absent) via un thermostat.",
@@ -2100,7 +1989,6 @@
         }
       }
     },
-
     "set_accessory_type": {
       "name": "Définir le type d’accessoire",
       "description": "Définit le type d’accessoire (humidificateur, déshumidificateur, échangeur d’air). Configuration réservée aux professionnels.",
@@ -2115,7 +2003,6 @@
         }
       }
     },
-
     "set_schedule_mode": {
       "name": "Définir le mode d’horaire",
       "description": "Définit le mode d’horaire du thermostat (manuel ou automatique).",
@@ -2130,7 +2017,6 @@
         }
       }
     },
-
     "set_flow_alarm_disable_timer": {
       "name": "Définir le délai de désactivation d’alarme de débit",
       "description": "Définit un délai pour désactiver l’alarme du débitmètre pour les vannes Sedna 2e génération.",
@@ -2145,7 +2031,6 @@
         }
       }
     },
-
     "set_heatcool_setpoint_delta": {
       "name": "Définir le delta chauffage/refroidissement",
       "description": "Définit la différence minimale entre les consignes de chauffage et de refroidissement en mode automatique.",
@@ -2160,7 +2045,6 @@
         }
       }
     },
-
     "set_fan_filter_reminder": {
       "name": "Définir le rappel de filtre",
       "description": "Définit la période de rappel pour le filtre du ventilateur.",
@@ -2175,7 +2059,6 @@
         }
       }
     },
-
     "set_temperature_offset": {
       "name": "Définir l’ajustement de température",
       "description": "Définit l’ajustement de température du thermostat.",
@@ -2190,7 +2073,6 @@
         }
       }
     },
-
     "set_aux_heating_source": {
       "name": "Définir la source de chauffage auxiliaire",
       "description": "Définit la source de chauffage auxiliaire. Configuration réservée aux professionnels.",
@@ -2205,7 +2087,6 @@
         }
       }
     },
-
     "set_fan_speed": {
       "name": "Définir la vitesse du ventilateur",
       "description": "Définit la vitesse du ventilateur du thermostat.",
@@ -2220,7 +2101,6 @@
         }
       }
     },
-
     "set_humidity_mode": {
       "name": "Définir le mode d’humidité",
       "description": "Définit le mode de consigne d’humidité.",
@@ -2235,7 +2115,6 @@
         }
       }
     },
-
     "set_heat_dissipation_time": {
       "name": "Définir le temps de purge chauffage",
       "description": "Définit le temps de purge du chauffage. Configuration réservée aux professionnels.",
@@ -2250,7 +2129,6 @@
         }
       }
     },
-
     "set_cool_dissipation_time": {
       "name": "Définir le temps de purge refroidissement",
       "description": "Définit le temps de purge du refroidissement. Configuration réservée aux professionnels.",
@@ -2267,6 +2145,10 @@
     }
   },
   "issues": {
+    "records_mismatch": {
+      "title": "Les données d'énergie de {device} ne concordent pas",
+      "description": "Les données de Neviweb pour cet appareil se contredisent. Les valeurs sont conservées telles que reçues.\n\n{details}\n\nMerci de le signaler sur {url}"
+    },
     "dangerous_attribute_change": {
       "title": "Modification d’attribut risquée",
       "description": "La modification de l’attribut {attribute}\npour l’entité {entity}\npeut entraîner un comportement imprévisible ou risqué de l’appareil.\nValeur tentée : {value}.\n\nPour plus d’informations, consultez : {doc_url}"

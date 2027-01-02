@@ -18,7 +18,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, FULL_MODEL, MODEL_ATTRIBUTES
+from .const import DOMAIN, FULL_MODEL, MANUFACTURER, MODEL_ATTRIBUTES
 from .coordinator import Neviweb130Coordinator
 from .helpers import NamingHelper
 
@@ -87,9 +87,10 @@ def create_attribute_buttons(hass, entry, data, coordinator, device_registry):
             device_entry = device_registry.async_get_or_create(
                 config_entry_id=entry.entry_id,
                 identifiers={(DOMAIN, device_id)},
-                manufacturer="claudegel",
+                manufacturer=MANUFACTURER,
                 name=device_name,
-                model=str(model),
+                model=device_info.get("sku") or str(model),
+                model_id=str(model),
                 sw_version="{major}.{middle}.{minor}".format(**device_info["signature"]["softVersion"]),
             )
 

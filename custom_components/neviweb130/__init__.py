@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import random
 from datetime import datetime, timedelta
 from functools import partial
 from typing import Any, cast
@@ -313,7 +314,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if unload_ok:
         hass.data[DOMAIN].pop(entry.entry_id)
 
-        # Si c'est la dernière entrée active, nettoyer le timer horaire et sauvegarder le Store
+        # If this was the last active entry, stop the hourly timer and save the store
         remaining_entries = [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id]
         if not remaining_entries:
             if unsub := hass.data[DOMAIN].pop("stats_unsub", None):
@@ -356,7 +357,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN].setdefault(entry.entry_id, {})
 
-    # Partager le DailyRequestCounter entre tous les comptes (quota global par IP Sinopé)
+    # Share the DailyRequestCounter between all accounts (Sinopé has one quota per IP)
     if "counter" not in hass.data[DOMAIN]:
         counter = DailyRequestCounter(hass)
         await counter.async_load()
@@ -402,7 +403,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.config_entries.async_update_entry(entry, data=new_data)
         _LOGGER.debug("Migrated config entry: added safe_mode=%s", DEFAULT_SAFE_MODE)
 
-    # Register the event listener for Home Assistant stop event (une seule fois)
+    # Register the event listener for Home Assistant stop event (only once)
     if not hass.data[DOMAIN].get("stop_listener_registered"):
         hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, partial(async_shutdown, hass))
         hass.data[DOMAIN]["stop_listener_registered"] = True
@@ -414,12 +415,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             hass.config_entries.async_update_entry(entry, unique_id=new_unique_id)
             _LOGGER.info("Migrated config entry to unique_id: %s", new_unique_id)
 
-    # Detect .storage path and load HA Store (migre automatiquement l'ancien neviweb130.json)
-    conf_dir = hass.config.path(".storage")
-    hass.data[DOMAIN]["conf_dir"] = conf_dir
-
     if "stats_store" not in hass.data[DOMAIN]:
-        stats_store = NeviwebDeviceStatsStore(hass, conf_dir)
+        stats_store = NeviwebDeviceStatsStore(hass)
         await stats_store.async_load()
         hass.data[DOMAIN]["stats_store"] = stats_store
         _LOGGER.debug("stats_store loaded = %s", stats_store.devices)
@@ -471,7 +468,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     request_limit = entry.options.get(CONF_REQUEST_LIMIT, DEFAULT_REQUEST_LIMIT)
     hass.data[DOMAIN][entry.entry_id]["request_limit"] = request_limit
 
-    # Initialiser l'ordonnanceur séquentiel des stats à HH:10 (partagé entre tous les comptes)
+    # Create the scheduler that updates the stats one device at a time (shared between all accounts)
     if "stats_scheduler" not in hass.data[DOMAIN]:
         stats_scheduler = NeviwebStatsScheduler(
             hass=hass,
@@ -486,11 +483,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         def _on_hourly_stat_tick(now: datetime) -> None:
             hass.async_create_task(stats_scheduler.async_run_all())
 
+        # Random time between HH:10 and HH:15, chosen at each start, so that all installations don't
+        # call Neviweb at the same second
+        minute, second = random.randint(10, 14), random.randint(0, 59)
+        _LOGGER.debug("Hourly stats will be updated at HH:%02d:%02d", minute, second)
         hass.data[DOMAIN]["stats_unsub"] = async_track_time_change(
             hass,
             _on_hourly_stat_tick,
-            minute=10,
-            second=0,
+            minute=minute,
+            second=second,
         )
     else:
         stats_scheduler = hass.data[DOMAIN]["stats_scheduler"]

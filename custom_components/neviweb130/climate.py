@@ -213,6 +213,7 @@ from .const import (
     DOMAIN,
     EXPOSED_ATTRIBUTES,
     ICON_URL,
+    MANUFACTURER,
     MODE_AUTO_BYPASS,
     MODE_EM_HEAT,
     MODE_MANUAL,
@@ -631,8 +632,9 @@ async def async_setup_entry(
                             config_entry_id=entry.entry_id,
                             identifiers={(DOMAIN, str(device_info["id"]))},
                             name=device_name,
-                            manufacturer="claudegel",
-                            model=str(device_info["signature"]["model"]),
+                            manufacturer=MANUFACTURER,
+                            model=device_info.get("sku") or str(device_info["signature"]["model"]),
+                            model_id=str(device_info["signature"]["model"]),
                             sw_version=device_firmware,
                         )
 
@@ -1940,7 +1942,6 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._cycle_length_output2_status: str | None = "off"
         self._cycle_length_output2_value: str | None = None
         initial_stats = self._stats_store.get_device(self._id)
-        self._daily_kwh_count: float = initial_stats["daily_kwh_count"]
         self._display2: str | None = None
         self._display_conf = None
         self._drsetpoint_status = "off"
@@ -1971,8 +1972,6 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._heat_cool: HVACMode | str | None = None
         self._heat_level: int | None = 0
         self._heat_lockout_temp = None
-        self._hour_kwh: float = initial_stats["hour_kwh"]
-        self._hourly_kwh_count: float = initial_stats["hourly_kwh_count"]
         self._keypad: str | None = None
         self._language = None
         self._last_setpoint_change: float | None = None
@@ -1983,8 +1982,6 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._mark: str | None = initial_stats["marker"]
         self._max_temp: float = 30
         self._min_temp: float = 5
-        self._month_kwh: float = initial_stats["month_kwh"]
-        self._monthly_kwh_count: float = initial_stats["monthly_kwh_count"]
         self._occupancy = "home"
         self._occupancy_mode = "home"
         self._operation_mode = None
@@ -2001,8 +1998,6 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._temperature: float = 20.0
         self._temperature_format = "celsius"
         self._time_format = "24h"
-        self._today_kwh: float = initial_stats["today_kwh"]
-        self._total_kwh_count: float = initial_stats["total_kwh_count"]
         self._wattage: int = 0
         self._weather_icon = None
         self._wifi_aux_cycle_length: str | None = None
@@ -2011,8 +2006,9 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, self._id)},
             name=self._name,
-            manufacturer="claudegel",
-            model=self._device_model,
+            manufacturer=MANUFACTURER,
+            model=self._sku or self._device_model,
+            model_id=self._device_model,
             sw_version=self._firmware,
             hw_version=self._hard_rev,
             serial_number=self._identifier,
@@ -2248,49 +2244,6 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         return self._have_stat
 
     @property
-    def total_kwh_count(self):
-        """Return total energy consumed."""
-        if self._total_kwh_count is not None:
-            return self._total_kwh_count
-        return None
-
-    @property
-    def monthly_kwh_count(self):
-        """Return monthly energy consumed."""
-        if self._monthly_kwh_count is not None:
-            return self._monthly_kwh_count
-        return None
-
-    @property
-    def daily_kwh_count(self):
-        """Return daily energy consumed."""
-        if self._daily_kwh_count is not None:
-            return self._daily_kwh_count
-        return None
-
-    @property
-    def hourly_kwh_count(self):
-        """Return hourly energy consumed."""
-        if self._hourly_kwh_count is not None:
-            return self._hourly_kwh_count
-        return None
-
-    @property
-    def hourly_kwh(self) -> float | None:
-        """Return energy consumed during the last completed hour."""
-        return self._hour_kwh
-
-    @property
-    def daily_kwh(self) -> float | None:
-        """Return energy consumed during the current day."""
-        return self._today_kwh
-
-    @property
-    def monthly_kwh(self) -> float | None:
-        """Return energy consumed during the current month."""
-        return self._month_kwh
-
-    @property
     def keypad_status(self):
         if self._keypad is not None:
             return self._keypad
@@ -2455,13 +2408,6 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
                 "eco_power_absolute": self._drstatus_abs,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -2647,7 +2593,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
     def target_cool_temperature(self) -> float | None:
         """Return the cooling temperature we try to reach."""
 
-        # temp est toujours un float
+        # temp is always a float
         if self._target_cool is not None:
             temp = self._target_cool
         else:
@@ -2926,7 +2872,7 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
             )
             return False
 
-        # Mise à jour locale seulement si succès
+        # Update locally only on success
         self._keypad = value["lock"]
         return True
 
@@ -3336,13 +3282,6 @@ class Neviweb130Thermostat(CoordinatorEntity, ClimateEntity):
         )
 
         if not self._is_HC:
-            self._total_kwh_count = stats["total_kwh_count"]
-            self._monthly_kwh_count = stats["monthly_kwh_count"]
-            self._daily_kwh_count = stats["daily_kwh_count"]
-            self._hourly_kwh_count = stats["hourly_kwh_count"]
-            self._month_kwh = stats["month_kwh"]
-            self._today_kwh = stats["today_kwh"]
-            self._hour_kwh = stats["hour_kwh"]
             self._mark = stats["marker"]
 
         self.async_write_ha_state()
@@ -3753,13 +3692,6 @@ class Neviweb130G2Thermostat(Neviweb130Thermostat):
                 "eco_setpoint_delta": self._drsetpoint_value,
                 "cold_load_pickup": validate_value(self._cold_load_pickup),
                 "heat_lockout_temp": validate_value(self._heat_lockout_temp),
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -4011,13 +3943,6 @@ class Neviweb130FloorThermostat(Neviweb130Thermostat):
                 "eco_power_absolute": self._drstatus_abs,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -4273,13 +4198,6 @@ class Neviweb130LowThermostat(Neviweb130Thermostat):
                 "eco_power_absolute": self._drstatus_abs,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -4474,13 +4392,6 @@ class Neviweb130DoubleThermostat(Neviweb130Thermostat):
                 "eco_power_absolute": self._drstatus_abs,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -4709,13 +4620,6 @@ class Neviweb130WifiThermostat(Neviweb130Thermostat):
                 "eco_onOff": self._drstatus_onOff,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -4750,7 +4654,7 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
         self._temp_display_status = None
         self._interlock_id = None
         self._interlock_partner = None
-        self._have_stat = False
+        self._have_stat = self._device_model != "343"  # no statistics known for THEWF01
 
     @override
     async def async_update(self) -> None:
@@ -4977,13 +4881,6 @@ class Neviweb130WifiLiteThermostat(Neviweb130Thermostat):
                     "eco_onOff": self._drstatus_onOff,
                     "eco_setpoint_status": self._drsetpoint_status,
                     "eco_setpoint_delta": self._drsetpoint_value,
-                    "total_kwh_count": self._total_kwh_count,
-                    "monthly_kwh_count": self._monthly_kwh_count,
-                    "daily_kwh_count": self._daily_kwh_count,
-                    "hourly_kwh_count": self._hourly_kwh_count,
-                    "hourly_kwh": self._hour_kwh,
-                    "daily_kwh": self._today_kwh,
-                    "monthly_kwh": self._month_kwh,
                     "last_energy_stat_update": self._mark,
                     "interlock_id": self._interlock_id,
                     "interlock_partner": self._interlock_partner,
@@ -5018,7 +4915,6 @@ class Neviweb130ColorWifiThermostat(Neviweb130Thermostat):
         self._room_temp_error = None
         self._target_temp_away = None
         self._temp_display_status = None
-        self._have_stat = False
 
     @override
     async def async_update(self) -> None:
@@ -5208,13 +5104,6 @@ class Neviweb130ColorWifiThermostat(Neviweb130Thermostat):
                 "eco_onOff": self._drstatus_onOff,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -5494,13 +5383,6 @@ class Neviweb130LowWifiThermostat(Neviweb130Thermostat):
                 "eco_power_absolute": self._drstatus_abs,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -5785,13 +5667,6 @@ class Neviweb130WifiFloorThermostat(Neviweb130Thermostat):
                 "eco_power_absolute": self._drstatus_abs,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
@@ -6078,13 +5953,6 @@ class Neviweb130HcThermostat(Neviweb130Thermostat):
                 "eco_power_absolute": self._drstatus_abs,
                 "eco_setpoint_status": self._drsetpoint_status,
                 "eco_setpoint_delta": self._drsetpoint_value,
-                "total_kwh_count": self._total_kwh_count,
-                "monthly_kwh_count": self._monthly_kwh_count,
-                "daily_kwh_count": self._daily_kwh_count,
-                "hourly_kwh_count": self._hourly_kwh_count,
-                "hourly_kwh": self._hour_kwh,
-                "daily_kwh": self._today_kwh,
-                "monthly_kwh": self._month_kwh,
                 "last_energy_stat_update": self._mark,
                 "outdoor_temp": self._temperature,
                 "weather_icon": self._weather_icon,
